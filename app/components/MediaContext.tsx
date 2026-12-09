@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import type { MediaMeta, MediaType } from "@/lib/mediaTypes";
+import { migrateLegacyMedia } from "@/lib/mediaMigrate";
 
 /** A media asset as the UI uses it (server metadata + stable URL). */
 export type MediaItem = MediaMeta;
@@ -32,12 +33,22 @@ export function MediaProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/media")
-      .then((r) => (r.ok ? r.json() : { media: [] }))
-      .then((data) => {
+    // Move any media left in the old IndexedDB store to the server first, then
+    // load the (now complete) server library.
+    (async () => {
+      try {
+        await migrateLegacyMedia();
+      } catch (err) {
+        console.warn("[media] legacy migration skipped", err);
+      }
+      try {
+        const res = await fetch("/api/media");
+        const data = res.ok ? await res.json() : { media: [] };
         if (!cancelled && Array.isArray(data?.media)) setMedia(data.media);
-      })
-      .catch((err) => console.warn("[media] could not load library", err));
+      } catch (err) {
+        console.warn("[media] could not load library", err);
+      }
+    })();
     return () => {
       cancelled = true;
     };
