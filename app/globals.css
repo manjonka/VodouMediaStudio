@@ -562,6 +562,35 @@ body {
   padding: 1px 6px;
 }
 
+/* Cast in Scene */
+.cast-bg-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.cast-bg-preview img {
+  max-height: 220px;
+  max-width: 100%;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+}
+
+.cast-result {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.cast-result img {
+  max-width: 100%;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+}
+
 /* World main-area workspace placeholder */
 .world-workspace {
   display: flex;

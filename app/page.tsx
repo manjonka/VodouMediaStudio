@@ -13,6 +13,7 @@ import CreateCharacterModal from "./components/CreateCharacterModal";
 import CharacterLibrary from "./components/CharacterLibrary";
 import { CharacterProvider } from "./components/CharacterContext";
 import WorldPanel from "./components/WorldPanel";
+import CastInScene from "./components/CastInScene";
 
 const WORLD_LANDING: LandingConfig = {
   createLabel: "Create World",
@@ -58,6 +59,9 @@ export default function Home() {
   const [worldModalOpen, setWorldModalOpen] = useState(false);
   const [chooseWorldOpen, setChooseWorldOpen] = useState(false);
   const [charModalOpen, setCharModalOpen] = useState(false);
+  // Which World sub-tool fills the main workspace: the landing placeholder or
+  // the Cast in Scene workspace.
+  const [worldTool, setWorldTool] = useState<"home" | "cast">("home");
   const current = ALL.find((t) => t.key === active) ?? ALL[0];
 
   let view;
@@ -72,15 +76,19 @@ export default function Home() {
     // the layout below); the main area holds the world workspace + modals.
     view = (
       <>
-        <div className="world-workspace">
-          <div className="ww-empty">
-            <p className="ww-title">Your world workspace</p>
-            <p className="ww-sub">
-              Pick a tool on the left — create a world, open the 3D World Cam,
-              or cast a character into a scene.
-            </p>
+        {worldTool === "cast" ? (
+          <CastInScene />
+        ) : (
+          <div className="world-workspace">
+            <div className="ww-empty">
+              <p className="ww-title">Your world workspace</p>
+              <p className="ww-sub">
+                Pick a tool on the left — create a world, open the 3D World Cam,
+                or cast a character into a scene.
+              </p>
+            </div>
           </div>
-        </div>
+        )}
         {worldModalOpen && (
           <CreateWorldModal onClose={() => setWorldModalOpen(false)} />
         )}
@@ -126,6 +134,7 @@ export default function Home() {
             onToolClick={(title) => {
               if (title === "Create World") setWorldModalOpen(true);
               else if (title === "3D World Cam") setChooseWorldOpen(true);
+              else if (title === "Cast in Scene") setWorldTool("cast");
             }}
           />
         )}
