@@ -2,16 +2,19 @@
 
 import { useRef, useState } from "react";
 import { useCharacters } from "./CharacterContext";
+import { useWorlds } from "./WorldContext";
 
 /**
  * Cast in Scene: place a saved character into a scene. Sends the character's
- * reference image (and, optionally, an uploaded background image) plus a scene
- * description to the image API so the output features that character in the
- * scene, with their likeness preserved.
+ * reference image plus a background (a saved world, or an uploaded image) and a
+ * scene description to the image API so the output features that character in
+ * the scene, with their likeness preserved.
  */
 export default function CastInScene() {
   const { characters } = useCharacters();
+  const { worlds } = useWorlds();
   const [charId, setCharId] = useState<string | null>(null);
+  const [worldId, setWorldId] = useState<string | null>(null);
   const [scene, setScene] = useState("");
   const [bgUrl, setBgUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,6 +23,9 @@ export default function CastInScene() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const character = characters.find((c) => c.id === charId) ?? null;
+  const world = worlds.find((w) => w.id === worldId) ?? null;
+  // A selected world takes precedence over an uploaded background.
+  const background = world?.imageUrl ?? bgUrl;
 
   const handleFile = (file: File | undefined) => {
     if (!file) return;
@@ -44,8 +50,8 @@ export default function CastInScene() {
     try {
       const references = [character.dataUrl];
       let prompt: string;
-      if (bgUrl) {
-        references.push(bgUrl);
+      if (background) {
+        references.push(background);
         prompt = `Place the person from the first reference image into the scene shown in the second reference image. ${desc}. Keep the person's face, hair, and identity consistent with the first reference. Blend them in naturally with matching lighting, perspective, scale, and shadows. Photorealistic.`;
       } else {
         prompt = `Place the person from the reference image into this scene: ${desc}. Keep the person's face, hair, and identity consistent. Natural lighting, perspective, scale, and shadows. Photorealistic.`;
@@ -78,7 +84,7 @@ export default function CastInScene() {
         <h1 className="title">Cast in Scene</h1>
         <p className="subtitle">
           Place a saved character into a scene — described in text, and
-          optionally with a background image.
+          optionally inside a saved world or an uploaded background.
         </p>
       </header>
 
@@ -115,8 +121,38 @@ export default function CastInScene() {
             onChange={(e) => setScene(e.target.value)}
           />
 
-          <p className="section-label">Background image (optional)</p>
-          {bgUrl ? (
+          {worlds.length > 0 && (
+            <>
+              <p className="section-label">Place into a saved world (optional)</p>
+              <div className="char-picker">
+                {worlds.map((w) => (
+                  <button
+                    key={w.id}
+                    type="button"
+                    className={`char-chip${worldId === w.id ? " selected" : ""}`}
+                    onClick={() =>
+                      setWorldId((prev) => (prev === w.id ? null : w.id))
+                    }
+                    aria-pressed={worldId === w.id}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={w.thumbUrl || w.imageUrl} alt={w.name} />
+                    <span>{w.name}</span>
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
+
+          <p className="section-label">
+            {world ? "Background image (using selected world)" : "Or upload a background image (optional)"}
+          </p>
+          {world ? (
+            <p className="hint">
+              Using “{world.name}” as the background. Deselect it above to upload
+              your own instead.
+            </p>
+          ) : bgUrl ? (
             <div className="cast-bg-preview">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={bgUrl} alt="Background reference" />
@@ -152,9 +188,11 @@ export default function CastInScene() {
 
           <div className="row">
             <span className="hint">
-              {character
-                ? `Casting ${character.name} into your scene.`
-                : "Pick a character to cast."}
+              {!character
+                ? "Pick a character to cast."
+                : world
+                  ? `Casting ${character.name} into “${world.name}”.`
+                  : `Casting ${character.name} into your scene.`}
             </span>
             <button
               className="btn btn-primary"

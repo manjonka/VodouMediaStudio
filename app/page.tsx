@@ -12,8 +12,9 @@ import CreateWorldModal from "./components/CreateWorldModal";
 import ChooseWorldModal from "./components/ChooseWorldModal";
 import CreateCharacterModal from "./components/CreateCharacterModal";
 import CharacterLibrary from "./components/CharacterLibrary";
-import { CharacterProvider } from "./components/CharacterContext";
 import WorldPanel from "./components/WorldPanel";
+import WorldLibrary from "./components/WorldLibrary";
+import { useWorlds, type World } from "./components/WorldContext";
 import CastInScene from "./components/CastInScene";
 
 // three.js viewer is browser-only; keep it out of the server bundle.
@@ -60,6 +61,13 @@ const CHARACTER_LANDING: LandingConfig = {
   ],
 };
 
+/** Derive a short, friendly world name from its prompt. */
+function worldNameFromPrompt(prompt: string): string {
+  const words = prompt.trim().split(/\s+/).slice(0, 5).join(" ");
+  const name = words.length > 42 ? `${words.slice(0, 42)}…` : words;
+  return name || "Untitled world";
+}
+
 export default function Home() {
   const [active, setActive] = useState("image");
   const [worldModalOpen, setWorldModalOpen] = useState(false);
@@ -75,6 +83,7 @@ export default function Home() {
     imageUrl: string;
     prompt: string;
   } | null>(null);
+  const { addWorld } = useWorlds();
   const current = ALL.find((t) => t.key === active) ?? ALL[0];
 
   const handleGenerateWorld = async (prompt: string) => {
@@ -93,7 +102,15 @@ export default function Home() {
       if (!res.ok) {
         throw new Error(data?.error || `Request failed (${res.status}).`);
       }
-      setWorldResult({ imageUrl: data.imageUrl, prompt: data.prompt ?? prompt });
+      const finalPrompt = data.prompt ?? prompt;
+      setWorldResult({ imageUrl: data.imageUrl, prompt: finalPrompt });
+      // Save to the reusable world library.
+      addWorld({
+        name: worldNameFromPrompt(finalPrompt),
+        imageUrl: data.imageUrl,
+        thumbUrl: data.thumbUrl,
+        prompt: finalPrompt,
+      });
     } catch (e) {
       setWorldError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -125,41 +142,51 @@ export default function Home() {
               </p>
             </div>
           </div>
-        ) : worldResult ? (
-          <div className="world-result">
-            <div className="world-result-head">
-              <p className="ww-title">Your world</p>
-              <p className="ww-sub">{worldResult.prompt}</p>
-            </div>
-            <WorldViewer src={worldResult.imageUrl} />
-            <p className="world-pano-note">
-              Drag to look around · 360° panorama. Open full size for the raw
-              equirectangular image.
-            </p>
-            <div className="world-result-actions">
-              <a
-                className="btn"
-                href={worldResult.imageUrl}
-                target="_blank"
-                rel="noreferrer"
-              >
-                Open full size
-              </a>
-              <button className="btn" onClick={() => setWorldModalOpen(true)}>
-                Create another
-              </button>
-            </div>
-          </div>
         ) : (
-          <div className="world-workspace">
-            <div className="ww-empty">
-              {worldError && <p className="error">{worldError}</p>}
-              <p className="ww-title">Your world workspace</p>
-              <p className="ww-sub">
-                Pick a tool on the left — create a world, open the 3D World Cam,
-                or cast a character into a scene.
-              </p>
-            </div>
+          <div className="world-home">
+            {worldResult ? (
+              <div className="world-result">
+                <div className="world-result-head">
+                  <p className="ww-title">Your world</p>
+                  <p className="ww-sub">{worldResult.prompt}</p>
+                </div>
+                <WorldViewer src={worldResult.imageUrl} />
+                <p className="world-pano-note">
+                  Drag to look around · 360° panorama. Open full size for the raw
+                  equirectangular image.
+                </p>
+                <div className="world-result-actions">
+                  <a
+                    className="btn"
+                    href={worldResult.imageUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open full size
+                  </a>
+                  <button className="btn" onClick={() => setWorldModalOpen(true)}>
+                    Create another
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="world-empty">
+                {worldError && <p className="error">{worldError}</p>}
+                <p className="ww-title">Your world workspace</p>
+                <p className="ww-sub">
+                  Create a world, open the 3D World Cam, or cast a character into
+                  a scene. Your saved worlds appear below.
+                </p>
+              </div>
+            )}
+            <WorldLibrary
+              onOpen={(w: World) =>
+                setWorldResult({
+                  imageUrl: w.imageUrl,
+                  prompt: w.prompt ?? w.name,
+                })
+              }
+            />
           </div>
         )}
         {worldModalOpen && (
@@ -200,22 +227,20 @@ export default function Home() {
   }
 
   return (
-    <CharacterProvider>
-      <div className="app">
-        <Sidebar active={active} onSelect={setActive} />
-        {active === "world" && (
-          <WorldPanel
-            tools={WORLD_LANDING.tools}
-            onCreate={() => setWorldModalOpen(true)}
-            onToolClick={(title) => {
-              if (title === "Create World") setWorldModalOpen(true);
-              else if (title === "3D World Cam") setChooseWorldOpen(true);
-              else if (title === "Cast in Scene") setWorldTool("cast");
-            }}
-          />
-        )}
-        <main className="app-main">{view}</main>
-      </div>
-    </CharacterProvider>
+    <div className="app">
+      <Sidebar active={active} onSelect={setActive} />
+      {active === "world" && (
+        <WorldPanel
+          tools={WORLD_LANDING.tools}
+          onCreate={() => setWorldModalOpen(true)}
+          onToolClick={(title) => {
+            if (title === "Create World") setWorldModalOpen(true);
+            else if (title === "3D World Cam") setChooseWorldOpen(true);
+            else if (title === "Cast in Scene") setWorldTool("cast");
+          }}
+        />
+      )}
+      <main className="app-main">{view}</main>
+    </div>
   );
 }

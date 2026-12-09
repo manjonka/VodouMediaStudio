@@ -25,12 +25,39 @@ const MAX_REFERENCES = 3;
 
 const DATA_URL_RE = /^data:([^;]+);base64,(.+)$/s;
 
-/** Parse a `data:<mime>;base64,<payload>` URL into a StudioImage, or null. */
-function parseDataUrl(value: unknown): StudioImage | null {
+// Cap on a fetched reference image, to bound memory/time.
+const MAX_REFERENCE_BYTES = 12 * 1024 * 1024;
+
+/**
+ * Resolve a reference into a StudioImage. Accepts a `data:<mime>;base64,...`
+ * URL (uploaded/library characters) or an `http(s)` image URL (e.g. a saved
+ * world's hosted panorama), which is fetched server-side so there are no CORS
+ * issues. References come from the app's own libraries, not arbitrary input.
+ */
+async function resolveReference(value: unknown): Promise<StudioImage | null> {
   if (typeof value !== "string") return null;
+
   const match = value.match(DATA_URL_RE);
-  if (!match) return null;
-  return { mimeType: match[1], data: match[2] };
+  if (match) return { mimeType: match[1], data: match[2] };
+
+  if (/^https?:\/\//i.test(value)) {
+    try {
+      const res = await fetch(value);
+      if (!res.ok) return null;
+      const contentType = (
+        res.headers.get("content-type") || "image/jpeg"
+      ).split(";")[0];
+      if (!contentType.startsWith("image/")) return null;
+      const buf = Buffer.from(await res.arrayBuffer());
+      if (buf.byteLength === 0 || buf.byteLength > MAX_REFERENCE_BYTES) {
+        return null;
+      }
+      return { mimeType: contentType, data: buf.toString("base64") };
+    } catch {
+      return null;
+    }
+  }
+  return null;
 }
 
 export async function POST(req: NextRequest) {
@@ -54,12 +81,12 @@ export async function POST(req: NextRequest) {
       ? (body.resolution as Resolution)
       : "1K";
 
-    const references = Array.isArray(body?.references)
-      ? body.references
-          .map(parseDataUrl)
-          .filter((r: StudioImage | null): r is StudioImage => r !== null)
-          .slice(0, MAX_REFERENCES)
+    const rawRefs = Array.isArray(body?.references)
+      ? body.references.slice(0, MAX_REFERENCES)
       : [];
+    const references = (await Promise.all(rawRefs.map(resolveReference))).filter(
+      (r): r is StudioImage => r !== null
+    );
 
     const image = await generateImage(prompt, {
       aspectRatio,
