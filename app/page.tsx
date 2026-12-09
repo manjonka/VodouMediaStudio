@@ -12,6 +12,7 @@ import ChooseWorldModal from "./components/ChooseWorldModal";
 import CreateCharacterModal from "./components/CreateCharacterModal";
 import CharacterLibrary from "./components/CharacterLibrary";
 import { CharacterProvider } from "./components/CharacterContext";
+import WorldPanel from "./components/WorldPanel";
 
 const WORLD_LANDING: LandingConfig = {
   createLabel: "Create World",
@@ -67,16 +68,19 @@ export default function Home() {
   } else if (active === "director") {
     view = <DirectorMode />;
   } else if (active === "world") {
+    // The World landing renders in a secondary panel beside the sidebar (see
+    // the layout below); the main area holds the world workspace + modals.
     view = (
       <>
-        <ToolLanding
-          config={WORLD_LANDING}
-          onCreate={() => setWorldModalOpen(true)}
-          onToolClick={(title) => {
-            if (title === "Create World") setWorldModalOpen(true);
-            else if (title === "3D World Cam") setChooseWorldOpen(true);
-          }}
-        />
+        <div className="world-workspace">
+          <div className="ww-empty">
+            <p className="ww-title">Your world workspace</p>
+            <p className="ww-sub">
+              Pick a tool on the left — create a world, open the 3D World Cam,
+              or cast a character into a scene.
+            </p>
+          </div>
+        </div>
         {worldModalOpen && (
           <CreateWorldModal onClose={() => setWorldModalOpen(false)} />
         )}
@@ -115,6 +119,16 @@ export default function Home() {
     <CharacterProvider>
       <div className="app">
         <Sidebar active={active} onSelect={setActive} />
+        {active === "world" && (
+          <WorldPanel
+            tools={WORLD_LANDING.tools}
+            onCreate={() => setWorldModalOpen(true)}
+            onToolClick={(title) => {
+              if (title === "Create World") setWorldModalOpen(true);
+              else if (title === "3D World Cam") setChooseWorldOpen(true);
+            }}
+          />
+        )}
         <main className="app-main">{view}</main>
       </div>
     </CharacterProvider>
