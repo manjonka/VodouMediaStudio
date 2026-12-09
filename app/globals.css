@@ -618,6 +618,46 @@ body {
   line-height: 1.5;
 }
 
+.spinner-lg {
+  width: 28px;
+  height: 28px;
+  border-width: 3px;
+  margin: 0 0 16px;
+}
+
+/* Create World result (generated 360° panorama) */
+.world-result {
+  padding: 40px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+.world-result-head {
+  margin-bottom: 16px;
+}
+
+.world-pano {
+  display: block;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  object-fit: cover;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+}
+
+.world-pano-note {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 10px 0 0;
+}
+
+.world-result-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 16px;
+}
+
 .brand {
   font-size: 15px;
   font-weight: 700;

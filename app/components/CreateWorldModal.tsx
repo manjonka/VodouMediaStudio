@@ -4,7 +4,13 @@ import { useRef, useState } from "react";
 
 type Mode = "describe" | "image";
 
-export default function CreateWorldModal({ onClose }: { onClose: () => void }) {
+export default function CreateWorldModal({
+  onClose,
+  onGenerate,
+}: {
+  onClose: () => void;
+  onGenerate: (prompt: string) => void;
+}) {
   const [mode, setMode] = useState<Mode>("describe");
   const [prompt, setPrompt] = useState("");
   const [images, setImages] = useState<string[]>([]);
@@ -131,18 +137,33 @@ export default function CreateWorldModal({ onClose }: { onClose: () => void }) {
         )}
 
         <p className="modal-note">
-          ⓘ Preview a draft version of your world to review and refine before
-          creating it in 3D.
+          ⓘ Generates a 360° equirectangular panorama you can use as a world
+          backdrop.
         </p>
 
         <div className="modal-cta">
-          <button className="cta cta-ghost" disabled>
-            <span className="cta-main">Preview 360° Pano ✦ 50</span>
-            <span className="cta-sub">Estimated time: ~30 s</span>
+          <button
+            className="cta cta-primary"
+            disabled={mode !== "describe" || !prompt.trim()}
+            onClick={() => {
+              const p = prompt.trim();
+              if (p) onGenerate(p);
+            }}
+          >
+            <span className="cta-main">Create 360° World</span>
+            <span className="cta-sub">
+              {mode === "describe"
+                ? "Equirectangular panorama · ~15–60 s"
+                : "Switch to Describe to generate"}
+            </span>
           </button>
-          <button className="cta cta-primary" disabled>
-            <span className="cta-main">Create 3D World ✦ 500</span>
-            <span className="cta-sub">Estimated time: ~5 min</span>
+          <button
+            className="cta cta-ghost"
+            disabled
+            title="Fully navigable 3D worlds need a dedicated 3D provider — coming soon."
+          >
+            <span className="cta-main">Create 3D World</span>
+            <span className="cta-sub">Coming soon</span>
           </button>
         </div>
       </div>

@@ -62,7 +62,38 @@ export default function Home() {
   // Which World sub-tool fills the main workspace: the landing placeholder or
   // the Cast in Scene workspace.
   const [worldTool, setWorldTool] = useState<"home" | "cast">("home");
+  // Create World (Blockade Labs Skybox) generation state.
+  const [worldBusy, setWorldBusy] = useState(false);
+  const [worldError, setWorldError] = useState<string | null>(null);
+  const [worldResult, setWorldResult] = useState<{
+    imageUrl: string;
+    prompt: string;
+  } | null>(null);
   const current = ALL.find((t) => t.key === active) ?? ALL[0];
+
+  const handleGenerateWorld = async (prompt: string) => {
+    setWorldModalOpen(false);
+    setWorldTool("home");
+    setWorldBusy(true);
+    setWorldError(null);
+    setWorldResult(null);
+    try {
+      const res = await fetch("/api/world", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data?.error || `Request failed (${res.status}).`);
+      }
+      setWorldResult({ imageUrl: data.imageUrl, prompt: data.prompt ?? prompt });
+    } catch (e) {
+      setWorldError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setWorldBusy(false);
+    }
+  };
 
   let view;
   if (active === "image") {
@@ -78,9 +109,49 @@ export default function Home() {
       <>
         {worldTool === "cast" ? (
           <CastInScene />
+        ) : worldBusy ? (
+          <div className="world-workspace">
+            <div className="ww-empty">
+              <span className="spinner spinner-lg" />
+              <p className="ww-title">Generating your world…</p>
+              <p className="ww-sub">
+                Rendering a 360° panorama — this can take up to a minute.
+              </p>
+            </div>
+          </div>
+        ) : worldResult ? (
+          <div className="world-result">
+            <div className="world-result-head">
+              <p className="ww-title">Your world</p>
+              <p className="ww-sub">{worldResult.prompt}</p>
+            </div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              className="world-pano"
+              src={worldResult.imageUrl}
+              alt={worldResult.prompt}
+            />
+            <p className="world-pano-note">
+              360° equirectangular panorama — open full size to pan around it.
+            </p>
+            <div className="world-result-actions">
+              <a
+                className="btn"
+                href={worldResult.imageUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open full size
+              </a>
+              <button className="btn" onClick={() => setWorldModalOpen(true)}>
+                Create another
+              </button>
+            </div>
+          </div>
         ) : (
           <div className="world-workspace">
             <div className="ww-empty">
+              {worldError && <p className="error">{worldError}</p>}
               <p className="ww-title">Your world workspace</p>
               <p className="ww-sub">
                 Pick a tool on the left — create a world, open the 3D World Cam,
@@ -90,7 +161,10 @@ export default function Home() {
           </div>
         )}
         {worldModalOpen && (
-          <CreateWorldModal onClose={() => setWorldModalOpen(false)} />
+          <CreateWorldModal
+            onClose={() => setWorldModalOpen(false)}
+            onGenerate={handleGenerateWorld}
+          />
         )}
         {chooseWorldOpen && (
           <ChooseWorldModal onClose={() => setChooseWorldOpen(false)} />
