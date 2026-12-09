@@ -748,6 +748,160 @@ body {
   border-radius: 50%;
 }
 
+/* Director Mode storyboard */
+.dir-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.dir-storyboard {
+  margin-top: 24px;
+}
+
+.dir-board-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  flex-wrap: wrap;
+}
+
+.dir-board-title {
+  font-size: 20px;
+  font-weight: 700;
+  margin: 0;
+}
+
+.dir-board-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.dir-scenes {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.dir-scene {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--panel-2);
+  padding: 14px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dir-scene.playing {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.dir-scene-media {
+  position: relative;
+}
+
+.dir-scene-img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 8px;
+  display: block;
+  background: #000;
+}
+
+.dir-scene-placeholder {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  border: 1px dashed var(--border);
+}
+
+.dir-scene-err {
+  color: #ff6b6b;
+  font-size: 13px;
+  padding: 0 10px;
+  text-align: center;
+}
+
+.dir-scene-num {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.dir-scene-badge {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.dir-scene-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.dir-scene-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.dir-scene-name {
+  font-size: 15px;
+}
+
+.dir-scene-text {
+  width: 100%;
+  min-height: 52px;
+  resize: vertical;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  padding: 8px 10px;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.dir-scene-narration {
+  min-height: 40px;
+}
+
+.dir-scene-audio {
+  width: 100%;
+  margin-top: 4px;
+}
+
+@media (max-width: 680px) {
+  .dir-scene {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Media library gallery */
 .media-grid {
   display: grid;
