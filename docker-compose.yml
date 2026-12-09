@@ -1,0 +1,20 @@
+# Local development in a container with hot reload.
+# Prereq: copy .env.example to .env and set GEMINI_API_KEY first.
+# Start with:  docker compose up
+services:
+  web:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -c "npm install --no-audit --no-fund && npm run dev"
+    ports:
+      - "3035:3035"
+    volumes:
+      - .:/app
+      # Keep the container's node_modules isolated from the host.
+      - /app/node_modules
+    env_file:
+      - .env
+    environment:
+      # Reliable file-change detection inside the container.
+      - WATCHPACK_POLLING=true
+      - CHOKIDAR_USEPOLLING=true
