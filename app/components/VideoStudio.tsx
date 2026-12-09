@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useCharacters } from "./CharacterContext";
 import { useMedia } from "./MediaContext";
 
@@ -23,8 +23,24 @@ const RATE: Record<string, number> = {
 
 export default function VideoStudio() {
   const { characters } = useCharacters();
-  const { addMedia } = useMedia();
+  const { addMedia, media, getDataUrl } = useMedia();
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
+  const [refIds, setRefIds] = useState<Set<string>>(new Set());
+
+  // Saved images in the Media library can be reused as reference images.
+  const mediaImages = useMemo(
+    () => media.filter((m) => m.type === "image"),
+    [media]
+  );
+
+  const toggleRef = useCallback((id: string) => {
+    setRefIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
   const [prompt, setPrompt] = useState("");
   const [aspectRatio, setAspectRatio] = useState<string>("16:9");
   const [resolution, setResolution] = useState<string>("360p");
@@ -44,11 +60,25 @@ export default function VideoStudio() {
     try {
       const character =
         characters.find((c) => c.id === selectedCharId) ?? null;
-      // When a character is selected, send its reference image and nudge the
-      // model to keep the likeness consistent in the clip.
-      const finalPrompt = character
-        ? `${trimmed}\n\nFeature this exact character — keep their face, hair, and overall identity consistent with the reference image.`
-        : trimmed;
+      // Resolve any Media-library references to data URLs (object URLs can't be
+      // fetched server-side).
+      const mediaRefs = (
+        await Promise.all([...refIds].map((id) => getDataUrl(id)))
+      ).filter((r): r is string => !!r);
+      const references = [
+        ...(character ? [character.dataUrl] : []),
+        ...mediaRefs,
+      ];
+      // Nudge the model to honor the references it was given.
+      let finalPrompt = trimmed;
+      if (character) {
+        finalPrompt += `\n\nFeature this exact character — keep their face, hair, and overall identity consistent with the reference image.`;
+      }
+      if (mediaRefs.length > 0) {
+        finalPrompt += `\n\nUse the attached reference image${
+          mediaRefs.length > 1 ? "s" : ""
+        } as visual guidance for subject and style.`;
+      }
       const res = await fetch("/api/video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -57,7 +87,7 @@ export default function VideoStudio() {
           aspectRatio,
           resolution,
           duration,
-          references: character ? [character.dataUrl] : [],
+          references,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -84,6 +114,8 @@ export default function VideoStudio() {
     characters,
     selectedCharId,
     addMedia,
+    refIds,
+    getDataUrl,
   ]);
 
   return (
@@ -172,6 +204,35 @@ export default function VideoStudio() {
                 {selectedCharId
                   ? "Your clip will feature this character."
                   : "Pick a character to feature it in your clip."}
+              </p>
+            </>
+          )}
+
+          {mediaImages.length > 0 && (
+            <>
+              <p className="section-label">Reference images (from Media)</p>
+              <div className="ref-grid">
+                {mediaImages.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`ref-thumb${refIds.has(m.id) ? " selected" : ""}`}
+                    onClick={() => toggleRef(m.id)}
+                    aria-pressed={refIds.has(m.id)}
+                    title={m.prompt}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={m.url} alt={m.prompt} />
+                    {refIds.has(m.id) && <span className="ref-check">✓</span>}
+                  </button>
+                ))}
+              </div>
+              <p className="hint">
+                {refIds.size > 0
+                  ? `${refIds.size} reference image${
+                      refIds.size > 1 ? "s" : ""
+                    } will guide this clip.`
+                  : "Pick saved images to guide the look of your clip."}
               </p>
             </>
           )}

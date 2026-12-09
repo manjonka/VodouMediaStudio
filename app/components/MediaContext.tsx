@@ -34,6 +34,8 @@ interface MediaContextValue {
     meta: { type: MediaType; prompt: string }
   ) => Promise<void>;
   removeMedia: (id: string) => Promise<void>;
+  /** Resolve a stored item to a data URL (for sending as an API reference). */
+  getDataUrl: (id: string) => Promise<string | null>;
 }
 
 const MediaContext = createContext<MediaContextValue | null>(null);
@@ -122,8 +124,25 @@ export function MediaProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const getDataUrl = useCallback(
+    async (id: string): Promise<string | null> => {
+      const item = media.find((m) => m.id === id);
+      if (!item) return null;
+      const blob = await (await fetch(item.url)).blob();
+      return await new Promise<string>((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(fr.result as string);
+        fr.onerror = () => reject(fr.error ?? new Error("Could not read media."));
+        fr.readAsDataURL(blob);
+      });
+    },
+    [media]
+  );
+
   return (
-    <MediaContext.Provider value={{ media, addMedia, removeMedia }}>
+    <MediaContext.Provider
+      value={{ media, addMedia, removeMedia, getDataUrl }}
+    >
       {children}
     </MediaContext.Provider>
   );

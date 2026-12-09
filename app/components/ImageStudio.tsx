@@ -52,8 +52,9 @@ async function postJSON(url: string, body: unknown) {
 
 export default function ImageStudio() {
   const { characters } = useCharacters();
-  const { addMedia } = useMedia();
+  const { addMedia, media, getDataUrl } = useMedia();
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
+  const [refIds, setRefIds] = useState<Set<string>>(new Set());
   const [prompt, setPrompt] = useState("");
   const [generating, setGenerating] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -69,6 +70,21 @@ export default function ImageStudio() {
     [items, selectedId]
   );
 
+  // Saved images in the Media library can be reused as reference images.
+  const mediaImages = useMemo(
+    () => media.filter((m) => m.type === "image"),
+    [media]
+  );
+
+  const toggleRef = useCallback((id: string) => {
+    setRefIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }, []);
+
   const handleGenerate = useCallback(async () => {
     const trimmed = prompt.trim();
     if (!trimmed || generating) return;
@@ -77,16 +93,30 @@ export default function ImageStudio() {
     try {
       const character =
         characters.find((c) => c.id === selectedCharId) ?? null;
-      // When a character is selected, pass its reference image and nudge the
-      // model to keep the likeness consistent.
-      const finalPrompt = character
-        ? `${trimmed}\n\nFeature this exact character — keep their face, hair, and overall identity consistent with the reference image.`
-        : trimmed;
+      // Resolve any Media-library references to data URLs (object URLs can't be
+      // fetched server-side).
+      const mediaRefs = (
+        await Promise.all([...refIds].map((id) => getDataUrl(id)))
+      ).filter((r): r is string => !!r);
+      const references = [
+        ...(character ? [character.dataUrl] : []),
+        ...mediaRefs,
+      ];
+      // Nudge the model to honor the references it was given.
+      let finalPrompt = trimmed;
+      if (character) {
+        finalPrompt += `\n\nFeature this exact character — keep their face, hair, and overall identity consistent with the reference image.`;
+      }
+      if (mediaRefs.length > 0) {
+        finalPrompt += `\n\nUse the attached reference image${
+          mediaRefs.length > 1 ? "s" : ""
+        } as visual guidance for subject and style.`;
+      }
       const data = await postJSON("/api/generate", {
         prompt: finalPrompt,
         aspectRatio,
         resolution,
-        references: character ? [character.dataUrl] : [],
+        references,
       });
       const item: StudioItem = {
         id: crypto.randomUUID(),
@@ -109,6 +139,8 @@ export default function ImageStudio() {
     characters,
     selectedCharId,
     addMedia,
+    refIds,
+    getDataUrl,
   ]);
 
   const handleEdit = useCallback(async () => {
@@ -268,6 +300,35 @@ export default function ImageStudio() {
                 {selectedCharId
                   ? "Your generation will feature this character."
                   : "Pick a character to feature it in your generation."}
+              </p>
+            </>
+          )}
+
+          {mediaImages.length > 0 && (
+            <>
+              <p className="section-label">Reference images (from Media)</p>
+              <div className="ref-grid">
+                {mediaImages.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    className={`ref-thumb${refIds.has(m.id) ? " selected" : ""}`}
+                    onClick={() => toggleRef(m.id)}
+                    aria-pressed={refIds.has(m.id)}
+                    title={m.prompt}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={m.url} alt={m.prompt} />
+                    {refIds.has(m.id) && <span className="ref-check">✓</span>}
+                  </button>
+                ))}
+              </div>
+              <p className="hint">
+                {refIds.size > 0
+                  ? `${refIds.size} reference image${
+                      refIds.size > 1 ? "s" : ""
+                    } will guide this generation.`
+                  : "Pick saved images to guide the look of your generation."}
               </p>
             </>
           )}
