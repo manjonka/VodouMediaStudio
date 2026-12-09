@@ -37,6 +37,11 @@ export interface VideoOptions {
   aspectRatio?: VideoAspect;
   resolution?: VideoResolution;
   duration?: string; // e.g. "6s"
+  /**
+   * Optional reference images (e.g. a saved character) to condition the clip
+   * on, so the generated video features that character.
+   */
+  references?: { mimeType: string; data: string }[];
 }
 
 /** A raw video: base64 payload (no `data:` prefix) plus its MIME type. */
@@ -91,10 +96,24 @@ export async function generateVideo(
   if (opts.resolution) responseFormat.resolution = opts.resolution;
   if (opts.duration) responseFormat.duration = opts.duration;
 
+  // With reference images, send a multimodal input (images + text) so the
+  // clip features that character; otherwise a plain text prompt.
+  const refs = opts.references ?? [];
+  const input = refs.length
+    ? [
+        ...refs.map((r) => ({
+          type: "image",
+          mime_type: r.mimeType,
+          data: r.data,
+        })),
+        { type: "text", text: prompt },
+      ]
+    : prompt;
+
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   let interaction: any = await ai.interactions.create({
     model: VIDEO_MODEL,
-    input: prompt,
+    input,
     response_format: responseFormat,
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
   } as any);

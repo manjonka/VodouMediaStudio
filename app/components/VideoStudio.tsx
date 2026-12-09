@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { useCharacters } from "./CharacterContext";
 
 interface VideoItem {
   id: string;
@@ -20,6 +21,8 @@ const RATE: Record<string, number> = {
 };
 
 export default function VideoStudio() {
+  const { characters } = useCharacters();
+  const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [aspectRatio, setAspectRatio] = useState<string>("16:9");
   const [resolution, setResolution] = useState<string>("360p");
@@ -37,15 +40,32 @@ export default function VideoStudio() {
     setGenerating(true);
     setError(null);
     try {
+      const character =
+        characters.find((c) => c.id === selectedCharId) ?? null;
+      // When a character is selected, send its reference image and nudge the
+      // model to keep the likeness consistent in the clip.
+      const finalPrompt = character
+        ? `${trimmed}\n\nFeature this exact character — keep their face, hair, and overall identity consistent with the reference image.`
+        : trimmed;
       const res = await fetch("/api/video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: trimmed, aspectRatio, resolution, duration }),
+        body: JSON.stringify({
+          prompt: finalPrompt,
+          aspectRatio,
+          resolution,
+          duration,
+          references: character ? [character.dataUrl] : [],
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `Request failed (${res.status}).`);
       setVideos((prev) => [
-        { id: crypto.randomUUID(), dataUrl: data.dataUrl, prompt: trimmed },
+        {
+          id: crypto.randomUUID(),
+          dataUrl: data.dataUrl,
+          prompt: character ? `${trimmed}  ·  with ${character.name}` : trimmed,
+        },
         ...prev,
       ]);
     } catch (e) {
@@ -53,7 +73,15 @@ export default function VideoStudio() {
     } finally {
       setGenerating(false);
     }
-  }, [prompt, generating, aspectRatio, resolution, duration]);
+  }, [
+    prompt,
+    generating,
+    aspectRatio,
+    resolution,
+    duration,
+    characters,
+    selectedCharId,
+  ]);
 
   return (
     <div className="page">
@@ -114,6 +142,36 @@ export default function VideoStudio() {
               </button>
             ))}
           </div>
+
+          {characters.length > 0 && (
+            <>
+              <p className="section-label">Character</p>
+              <div className="char-picker">
+                {characters.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`char-chip${
+                      selectedCharId === c.id ? " selected" : ""
+                    }`}
+                    onClick={() =>
+                      setSelectedCharId((prev) => (prev === c.id ? null : c.id))
+                    }
+                    aria-pressed={selectedCharId === c.id}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={c.dataUrl} alt={c.name} />
+                    <span>{c.name}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="hint">
+                {selectedCharId
+                  ? "Your clip will feature this character."
+                  : "Pick a character to feature it in your clip."}
+              </p>
+            </>
+          )}
 
           <p className="hint">
             Estimated cost ≈ ${estimate} per clip ({resolution}, {duration}).
