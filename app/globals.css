@@ -636,14 +636,36 @@ body {
   margin-bottom: 16px;
 }
 
-.world-pano {
-  display: block;
+.world-viewer {
+  position: relative;
   width: 100%;
-  aspect-ratio: 2 / 1;
-  object-fit: cover;
+  aspect-ratio: 16 / 9;
   border-radius: var(--radius);
+  overflow: hidden;
   border: 1px solid var(--border);
   background: var(--panel-2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.world-viewer:active {
+  cursor: grabbing;
+}
+
+.world-viewer canvas {
+  display: block;
+}
+
+.world-viewer-status {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+  pointer-events: none;
 }
 
 .world-pano-note {

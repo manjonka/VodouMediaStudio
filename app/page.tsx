@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import dynamic from "next/dynamic";
 import Sidebar, { ALL } from "./components/Sidebar";
 import ImageStudio from "./components/ImageStudio";
 import VideoStudio from "./components/VideoStudio";
@@ -14,6 +15,11 @@ import CharacterLibrary from "./components/CharacterLibrary";
 import { CharacterProvider } from "./components/CharacterContext";
 import WorldPanel from "./components/WorldPanel";
 import CastInScene from "./components/CastInScene";
+
+// three.js viewer is browser-only; keep it out of the server bundle.
+const WorldViewer = dynamic(() => import("./components/WorldViewer"), {
+  ssr: false,
+});
 
 const WORLD_LANDING: LandingConfig = {
   createLabel: "Create World",
@@ -125,14 +131,10 @@ export default function Home() {
               <p className="ww-title">Your world</p>
               <p className="ww-sub">{worldResult.prompt}</p>
             </div>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              className="world-pano"
-              src={worldResult.imageUrl}
-              alt={worldResult.prompt}
-            />
+            <WorldViewer src={worldResult.imageUrl} />
             <p className="world-pano-note">
-              360° equirectangular panorama — open full size to pan around it.
+              Drag to look around · 360° panorama. Open full size for the raw
+              equirectangular image.
             </p>
             <div className="world-result-actions">
               <a
