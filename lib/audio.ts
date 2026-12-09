@@ -108,6 +108,108 @@ export async function generateSpeech(
   return { mimeType, data: part.data };
 }
 
+/** One speaker in a two-voice dialogue: a label and the voice that reads it. */
+export interface DialogueSpeaker {
+  name: string;
+  voice: string;
+}
+
+export interface DialogueOptions {
+  /** Script with each line prefixed by a speaker name, e.g. "Ama: Hello". */
+  transcript: string;
+  speakers: DialogueSpeaker[];
+}
+
+interface Turn {
+  speaker: string;
+  text: string;
+}
+
+// Split a "Name: line" transcript into speaker turns. A line whose prefix does
+// not match a known speaker continues the previous turn (or opens with the
+// first speaker). Needed because the API wants one tagged text part per turn.
+function parseDialogue(transcript: string, names: string[]): Turn[] {
+  const turns: Turn[] = [];
+  for (const raw of transcript.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const m = line.match(/^([^:]{1,40}):\s*(.*)$/);
+    const matched = m
+      ? names.find((n) => n.toLowerCase() === m[1].trim().toLowerCase())
+      : undefined;
+    if (matched && m) {
+      turns.push({ speaker: matched, text: m[2].trim() });
+    } else if (turns.length > 0) {
+      turns[turns.length - 1].text += " " + line;
+    } else if (names.length > 0) {
+      turns.push({ speaker: names[0], text: line });
+    }
+  }
+  return turns.filter((t) => t.text.length > 0);
+}
+
+/**
+ * Two-speaker voiceover. The API requires each turn to be its own text part
+ * tagged with a speaker, and a speech_config mapping each speaker name to a
+ * voice. Returns a ready-to-play WAV like generateSpeech.
+ */
+export async function generateDialogue(
+  opts: DialogueOptions
+): Promise<StudioAudio> {
+  const ai = getAudioClient();
+  const speakers = (opts.speakers || []).filter(
+    (s) => s.name.trim() && s.voice.trim()
+  );
+  if (speakers.length < 2) {
+    throw new Error("Two named speakers are required.");
+  }
+  const names = speakers.map((s) => s.name.trim());
+  const turns = parseDialogue(opts.transcript || "", names);
+  if (turns.length === 0) {
+    throw new Error('Add dialogue lines prefixed with a speaker name, e.g. "Ama: Hello".');
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  let interaction: any = await ai.interactions.create({
+    model: TTS_MODEL,
+    input: [
+      {
+        type: "user_input",
+        content: turns.map((t) => ({
+          type: "text",
+          text: t.text,
+          annotations: [{ type: "speech_metadata", speaker: t.speaker }],
+        })),
+      },
+    ],
+    response_format: { type: "audio", mime_type: "audio/wav" },
+    generation_config: {
+      speech_config: speakers.map((s) => ({
+        speaker: s.name.trim(),
+        voice: s.voice,
+      })),
+    },
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  } as any);
+
+  const deadline = Date.now() + 2 * 60 * 1000;
+  while (interaction?.status === "in_progress" && Date.now() < deadline) {
+    await sleep(3000);
+    interaction = await ai.interactions.get(interaction.id);
+  }
+  if (interaction?.status === "failed" || interaction?.status === "cancelled") {
+    throw new Error(`Dialogue generation ${interaction.status}.`);
+  }
+
+  const oa = interaction?.output_audio;
+  const part = oa && oa.data ? oa : findAudioPart(interaction);
+  if (!part || !part.data) {
+    throw new Error("The model returned no audio.");
+  }
+  const mimeType = part.mime_type || part.mimeType || "audio/wav";
+  return { mimeType, data: part.data };
+}
+
 /** A generated music track plus any lyrics the model produced. */
 export interface MusicResult {
   mimeType: string;

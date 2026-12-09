@@ -4,7 +4,7 @@ import { useState } from "react";
 import { VOICES } from "@/lib/voices";
 import { useMedia } from "./MediaContext";
 
-type Mode = "voiceover" | "music";
+type Mode = "voiceover" | "dialogue" | "music";
 
 function extFor(mime: string): string {
   if (mime.includes("mpeg") || mime.includes("mp3")) return "mp3";
@@ -14,8 +14,9 @@ function extFor(mime: string): string {
 }
 
 /**
- * Audio tool: voiceover (Gemini TTS) and music (Gemini Lyria). Both run through
- * the same /api/audio route on the existing Gemini key.
+ * Audio tool: voiceover (single-voice TTS), dialogue (two-speaker TTS), and
+ * music (Gemini Lyria). All run through the same /api/audio route on the
+ * existing Gemini key.
  */
 export default function AudioStudio() {
   const { addMedia } = useMedia();
@@ -23,11 +24,19 @@ export default function AudioStudio() {
   const [text, setText] = useState("");
   const [voice, setVoice] = useState<string>("Kore");
   const [style, setStyle] = useState("");
+  // Two-speaker dialogue.
+  const [spk1Name, setSpk1Name] = useState("Speaker 1");
+  const [spk1Voice, setSpk1Voice] = useState<string>("Kore");
+  const [spk2Name, setSpk2Name] = useState("Speaker 2");
+  const [spk2Voice, setSpk2Voice] = useState<string>("Puck");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [mime, setMime] = useState<string>("audio/wav");
   const [lyrics, setLyrics] = useState<string | null>(null);
+
+  const isMusic = mode === "music";
+  const isDialogue = mode === "dialogue";
 
   const handleGenerate = async () => {
     const input = text.trim();
@@ -37,10 +46,21 @@ export default function AudioStudio() {
     setAudioUrl(null);
     setLyrics(null);
     try {
-      const body =
-        mode === "music"
-          ? { mode: "music", prompt: input }
-          : { mode: "speech", text: input, voice, style: style.trim() };
+      let body: Record<string, unknown>;
+      if (isMusic) {
+        body = { mode: "music", prompt: input };
+      } else if (isDialogue) {
+        body = {
+          mode: "dialogue",
+          transcript: input,
+          speakers: [
+            { name: spk1Name.trim(), voice: spk1Voice },
+            { name: spk2Name.trim(), voice: spk2Voice },
+          ],
+        };
+      } else {
+        body = { mode: "speech", text: input, voice, style: style.trim() };
+      }
       const res = await fetch("/api/audio", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -55,7 +75,7 @@ export default function AudioStudio() {
       setLyrics(typeof data.lyrics === "string" ? data.lyrics : null);
       void addMedia(data.dataUrl, {
         type: "audio",
-        prompt: mode === "music" ? `♫ ${input}` : input,
+        prompt: isMusic ? `♫ ${input}` : isDialogue ? `🎭 ${input}` : input,
       });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -64,14 +84,32 @@ export default function AudioStudio() {
     }
   };
 
-  const isMusic = mode === "music";
+  const scriptLabel = isMusic
+    ? "Describe the music"
+    : isDialogue
+      ? "Dialogue script"
+      : "Script";
+  const placeholder = isMusic
+    ? "e.g. a warm lo-fi hip-hop beat with mellow piano and vinyl crackle, relaxed tempo"
+    : isDialogue
+      ? `${spk1Name || "Speaker 1"}: Welcome to the show.\n${
+          spk2Name || "Speaker 2"
+        }: Thanks for having me!`
+      : "e.g. Welcome to Vodou Media Studio, where your ideas come to life.";
+  const downloadKind = isMusic ? "music" : isDialogue ? "dialogue" : "voiceover";
+  const generateLabel = isMusic
+    ? "Generate music"
+    : isDialogue
+      ? "Generate dialogue"
+      : "Generate voiceover";
 
   return (
     <div className="page">
       <header className="header">
         <h1 className="title">Audio</h1>
         <p className="subtitle">
-          Generate a spoken voiceover or an original music track.
+          Generate a spoken voiceover, a two-speaker dialogue, or an original
+          music track.
         </p>
       </header>
 
@@ -83,6 +121,12 @@ export default function AudioStudio() {
           Voiceover
         </button>
         <button
+          className={`seg-btn${mode === "dialogue" ? " active" : ""}`}
+          onClick={() => setMode("dialogue")}
+        >
+          Dialogue
+        </button>
+        <button
           className={`seg-btn${mode === "music" ? " active" : ""}`}
           onClick={() => setMode("music")}
         >
@@ -91,18 +135,14 @@ export default function AudioStudio() {
       </div>
 
       <div className="composer">
-        <p className="section-label">{isMusic ? "Describe the music" : "Script"}</p>
+        <p className="section-label">{scriptLabel}</p>
         <textarea
-          placeholder={
-            isMusic
-              ? "e.g. a warm lo-fi hip-hop beat with mellow piano and vinyl crackle, relaxed tempo"
-              : "e.g. Welcome to Vodou Media Studio, where your ideas come to life."
-          }
+          placeholder={placeholder}
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
 
-        {!isMusic && (
+        {mode === "voiceover" && (
           <div className="audio-controls">
             <label className="audio-field">
               <span className="section-label">Voice</span>
@@ -132,6 +172,64 @@ export default function AudioStudio() {
           </div>
         )}
 
+        {isDialogue && (
+          <>
+            <div className="audio-controls">
+              <label className="audio-field audio-field-grow">
+                <span className="section-label">Speaker 1 name</span>
+                <input
+                  className="audio-input"
+                  type="text"
+                  value={spk1Name}
+                  onChange={(e) => setSpk1Name(e.target.value)}
+                />
+              </label>
+              <label className="audio-field">
+                <span className="section-label">Voice</span>
+                <select
+                  className="audio-select"
+                  value={spk1Voice}
+                  onChange={(e) => setSpk1Voice(e.target.value)}
+                >
+                  {VOICES.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="audio-controls">
+              <label className="audio-field audio-field-grow">
+                <span className="section-label">Speaker 2 name</span>
+                <input
+                  className="audio-input"
+                  type="text"
+                  value={spk2Name}
+                  onChange={(e) => setSpk2Name(e.target.value)}
+                />
+              </label>
+              <label className="audio-field">
+                <span className="section-label">Voice</span>
+                <select
+                  className="audio-select"
+                  value={spk2Voice}
+                  onChange={(e) => setSpk2Voice(e.target.value)}
+                >
+                  {VOICES.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p className="hint">
+              Start each line with a speaker name that matches the fields above.
+            </p>
+          </>
+        )}
+
         <div className="row">
           <span className="hint">
             {isMusic
@@ -148,9 +246,7 @@ export default function AudioStudio() {
               ? isMusic
                 ? "Composing…"
                 : "Generating…"
-              : isMusic
-                ? "Generate music"
-                : "Generate voiceover"}
+              : generateLabel}
           </button>
         </div>
       </div>
@@ -164,7 +260,7 @@ export default function AudioStudio() {
           <a
             className="btn"
             href={audioUrl}
-            download={`vodou-${isMusic ? "music" : "voiceover"}.${extFor(mime)}`}
+            download={`vodou-${downloadKind}.${extFor(mime)}`}
           >
             Download {extFor(mime).toUpperCase()}
           </a>
