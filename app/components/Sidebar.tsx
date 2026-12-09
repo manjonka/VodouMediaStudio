@@ -119,8 +119,8 @@ export const TOOLS: NavItem[] = [
   {
     key: "video",
     label: "Video",
-    blurb: "Generate video from a prompt with Google Veo.",
-    available: false,
+    blurb: "Generate video from a prompt with Gemini Omni Flash.",
+    available: true,
     icon: icons.video,
   },
   {
@@ -225,12 +225,12 @@ export default function Sidebar({
 
       <button
         type="button"
-        className={`director-btn${active === "director" ? " active" : ""}`}
+        className={`nav-item${active === "director" ? " active" : ""}`}
         onClick={() => onSelect("director")}
         aria-current={active === "director"}
       >
         <span className="nav-icon">{DIRECTOR.icon}</span>
-        <span>Director Mode</span>
+        <span className="nav-label">Director Mode</span>
       </button>
 
       <nav className="nav-section">

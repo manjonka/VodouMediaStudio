@@ -12,11 +12,22 @@ export interface LandingConfig {
   tools: SubTool[];
 }
 
-export default function ToolLanding({ config }: { config: LandingConfig }) {
+export default function ToolLanding({
+  config,
+  onCreate,
+}: {
+  config: LandingConfig;
+  onCreate?: () => void;
+}) {
   return (
     <div className="page">
       <div className="landing-cards">
-        <button type="button" className="landing-card primary" disabled>
+        <button
+          type="button"
+          className="landing-card primary"
+          onClick={onCreate}
+          disabled={!onCreate}
+        >
           <span className="lc-plus">+</span>
           <span className="lc-title">{config.createLabel}</span>
         </button>

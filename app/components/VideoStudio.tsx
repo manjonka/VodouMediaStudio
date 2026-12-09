@@ -1,0 +1,158 @@
+"use client";
+
+import { useCallback, useState } from "react";
+
+interface VideoItem {
+  id: string;
+  dataUrl: string;
+  prompt: string;
+}
+
+const ASPECTS = ["16:9", "9:16"] as const;
+const RESOLUTIONS = ["360p", "720p", "1080p"] as const;
+const DURATIONS = ["4s", "6s", "8s", "10s"] as const;
+
+// Rough $/second by resolution, for an at-a-glance cost estimate.
+const RATE: Record<string, number> = {
+  "360p": 0.023,
+  "720p": 0.07,
+  "1080p": 0.104,
+};
+
+export default function VideoStudio() {
+  const [prompt, setPrompt] = useState("");
+  const [aspectRatio, setAspectRatio] = useState<string>("16:9");
+  const [resolution, setResolution] = useState<string>("360p");
+  const [duration, setDuration] = useState<string>("6s");
+  const [generating, setGenerating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [videos, setVideos] = useState<VideoItem[]>([]);
+
+  const seconds = parseInt(duration, 10) || 0;
+  const estimate = (RATE[resolution] * seconds).toFixed(2);
+
+  const handleGenerate = useCallback(async () => {
+    const trimmed = prompt.trim();
+    if (!trimmed || generating) return;
+    setGenerating(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: trimmed, aspectRatio, resolution, duration }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || `Request failed (${res.status}).`);
+      setVideos((prev) => [
+        { id: crypto.randomUUID(), dataUrl: data.dataUrl, prompt: trimmed },
+        ...prev,
+      ]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setGenerating(false);
+    }
+  }, [prompt, generating, aspectRatio, resolution, duration]);
+
+  return (
+    <div className="page">
+      <header className="header">
+        <h1 className="title">Video</h1>
+        <p className="subtitle">
+          Describe a clip and generate it with Gemini Omni Flash (3–15s, with
+          native audio).
+        </p>
+      </header>
+
+      <div className="composer">
+        <textarea
+          placeholder="e.g. A marble rolling fast along a wooden chain-reaction track, continuous smooth cinematic shot"
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+        />
+
+        <div className="output">
+          <p className="section-label">Aspect ratio</p>
+          <div className="res-grid">
+            {ASPECTS.map((a) => (
+              <button
+                key={a}
+                type="button"
+                className={`res-btn${aspectRatio === a ? " selected" : ""}`}
+                onClick={() => setAspectRatio(a)}
+              >
+                {a}
+              </button>
+            ))}
+          </div>
+
+          <p className="section-label">Resolution</p>
+          <div className="res-grid">
+            {RESOLUTIONS.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={`res-btn${resolution === r ? " selected" : ""}`}
+                onClick={() => setResolution(r)}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+
+          <p className="section-label">Duration</p>
+          <div className="res-grid">
+            {DURATIONS.map((d) => (
+              <button
+                key={d}
+                type="button"
+                className={`res-btn${duration === d ? " selected" : ""}`}
+                onClick={() => setDuration(d)}
+              >
+                {d}
+              </button>
+            ))}
+          </div>
+
+          <p className="hint">
+            Estimated cost ≈ ${estimate} per clip ({resolution}, {duration}).
+            Generation can take 1–6 minutes.
+          </p>
+        </div>
+
+        <div className="row">
+          <span className="hint">Clips include generated audio.</span>
+          <button
+            className="btn btn-primary"
+            onClick={handleGenerate}
+            disabled={generating || !prompt.trim()}
+          >
+            {generating && <span className="spinner" />}
+            {generating ? "Generating video…" : "Generate video"}
+          </button>
+        </div>
+      </div>
+
+      {error && <div className="error">{error}</div>}
+
+      {videos.length === 0 ? (
+        <p className="empty">No videos yet — your clips will appear here.</p>
+      ) : (
+        <div className="video-list">
+          {videos.map((v) => (
+            <div key={v.id} className="video-card">
+              <video src={v.dataUrl} controls className="video-player" />
+              <div className="video-meta">
+                <p className="prompt-text">{v.prompt}</p>
+                <a className="btn" href={v.dataUrl} download={`vodou-${v.id.slice(0, 8)}.mp4`}>
+                  Download MP4
+                </a>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

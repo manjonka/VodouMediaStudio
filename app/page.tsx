@@ -3,9 +3,11 @@
 import { useState } from "react";
 import Sidebar, { ALL } from "./components/Sidebar";
 import ImageStudio from "./components/ImageStudio";
+import VideoStudio from "./components/VideoStudio";
 import ComingSoon from "./components/ComingSoon";
 import DirectorMode from "./components/DirectorMode";
 import ToolLanding, { type LandingConfig } from "./components/ToolLanding";
+import CreateWorldModal from "./components/CreateWorldModal";
 
 const WORLD_LANDING: LandingConfig = {
   createLabel: "Create World",
@@ -48,15 +50,28 @@ const CHARACTER_LANDING: LandingConfig = {
 
 export default function Home() {
   const [active, setActive] = useState("image");
+  const [worldModalOpen, setWorldModalOpen] = useState(false);
   const current = ALL.find((t) => t.key === active) ?? ALL[0];
 
   let view;
   if (active === "image") {
     view = <ImageStudio />;
+  } else if (active === "video") {
+    view = <VideoStudio />;
   } else if (active === "director") {
     view = <DirectorMode />;
   } else if (active === "world") {
-    view = <ToolLanding config={WORLD_LANDING} />;
+    view = (
+      <>
+        <ToolLanding
+          config={WORLD_LANDING}
+          onCreate={() => setWorldModalOpen(true)}
+        />
+        {worldModalOpen && (
+          <CreateWorldModal onClose={() => setWorldModalOpen(false)} />
+        )}
+      </>
+    );
   } else if (active === "character") {
     view = <ToolLanding config={CHARACTER_LANDING} />;
   } else {
