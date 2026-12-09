@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useCharacters } from "./CharacterContext";
 import { useWorlds } from "./WorldContext";
+import { useMedia } from "./MediaContext";
 
 /**
  * Cast in Scene: place a saved character into a scene. Sends the character's
@@ -13,6 +14,7 @@ import { useWorlds } from "./WorldContext";
 export default function CastInScene() {
   const { characters } = useCharacters();
   const { worlds } = useWorlds();
+  const { addMedia } = useMedia();
   const [charId, setCharId] = useState<string | null>(null);
   const [worldId, setWorldId] = useState<string | null>(null);
   const [scene, setScene] = useState("");
@@ -71,6 +73,10 @@ export default function CastInScene() {
         throw new Error(data?.error || `Request failed (${res.status}).`);
       }
       setResult(data.dataUrl);
+      void addMedia(data.dataUrl, {
+        type: "image",
+        prompt: `${character.name}${world ? ` in ${world.name}` : ""} · ${desc}`,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

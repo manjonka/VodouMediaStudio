@@ -179,7 +179,7 @@ export const ASSETS: NavItem[] = [
     key: "media",
     label: "Media",
     blurb: "All your generated images, video, and audio.",
-    available: false,
+    available: true,
     icon: icons.media,
   },
   {

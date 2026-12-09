@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 import { useCharacters } from "./CharacterContext";
+import { useMedia } from "./MediaContext";
 
 interface StudioItem {
   id: string;
@@ -51,6 +52,7 @@ async function postJSON(url: string, body: unknown) {
 
 export default function ImageStudio() {
   const { characters } = useCharacters();
+  const { addMedia } = useMedia();
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [generating, setGenerating] = useState(false);
@@ -93,12 +95,21 @@ export default function ImageStudio() {
         history: [],
       };
       setItems((prev) => [item, ...prev]);
+      void addMedia(data.dataUrl, { type: "image", prompt: item.prompt });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setGenerating(false);
     }
-  }, [prompt, generating, aspectRatio, resolution, characters, selectedCharId]);
+  }, [
+    prompt,
+    generating,
+    aspectRatio,
+    resolution,
+    characters,
+    selectedCharId,
+    addMedia,
+  ]);
 
   const handleEdit = useCallback(async () => {
     const instruction = editInstruction.trim();

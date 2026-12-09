@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useCharacters } from "./CharacterContext";
+import { useMedia } from "./MediaContext";
 
 interface VideoItem {
   id: string;
@@ -22,6 +23,7 @@ const RATE: Record<string, number> = {
 
 export default function VideoStudio() {
   const { characters } = useCharacters();
+  const { addMedia } = useMedia();
   const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [aspectRatio, setAspectRatio] = useState<string>("16:9");
@@ -60,14 +62,14 @@ export default function VideoStudio() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data?.error || `Request failed (${res.status}).`);
+      const vprompt = character
+        ? `${trimmed}  ·  with ${character.name}`
+        : trimmed;
       setVideos((prev) => [
-        {
-          id: crypto.randomUUID(),
-          dataUrl: data.dataUrl,
-          prompt: character ? `${trimmed}  ·  with ${character.name}` : trimmed,
-        },
+        { id: crypto.randomUUID(), dataUrl: data.dataUrl, prompt: vprompt },
         ...prev,
       ]);
+      void addMedia(data.dataUrl, { type: "video", prompt: vprompt });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
@@ -81,6 +83,7 @@ export default function VideoStudio() {
     duration,
     characters,
     selectedCharId,
+    addMedia,
   ]);
 
   return (

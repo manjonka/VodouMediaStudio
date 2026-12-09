@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { VOICES } from "@/lib/voices";
+import { useMedia } from "./MediaContext";
 
 type Mode = "voiceover" | "music";
 
@@ -17,6 +18,7 @@ function extFor(mime: string): string {
  * the same /api/audio route on the existing Gemini key.
  */
 export default function AudioStudio() {
+  const { addMedia } = useMedia();
   const [mode, setMode] = useState<Mode>("voiceover");
   const [text, setText] = useState("");
   const [voice, setVoice] = useState<string>("Kore");
@@ -51,6 +53,10 @@ export default function AudioStudio() {
       setAudioUrl(data.dataUrl);
       setMime(data.mimeType || "audio/wav");
       setLyrics(typeof data.lyrics === "string" ? data.lyrics : null);
+      void addMedia(data.dataUrl, {
+        type: "audio",
+        prompt: mode === "music" ? `♫ ${input}` : input,
+      });
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {

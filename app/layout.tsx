@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { CharacterProvider } from "./components/CharacterContext";
 import { WorldProvider } from "./components/WorldContext";
+import { MediaProvider } from "./components/MediaContext";
 
 export const metadata: Metadata = {
   title: "Vodou Media Studio",
@@ -17,7 +18,9 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <CharacterProvider>
-          <WorldProvider>{children}</WorldProvider>
+          <WorldProvider>
+            <MediaProvider>{children}</MediaProvider>
+          </WorldProvider>
         </CharacterProvider>
       </body>
     </html>
