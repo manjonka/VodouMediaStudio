@@ -1,13 +1,34 @@
-import { getClient } from "./gemini";
+import { GoogleGenAI } from "@google/genai";
 
 /**
  * Server-only video generation via Gemini Omni Flash (the current text-to-video
  * model; Veo's API-key models were deprecated/shut down in 2026). Uses the
  * Interactions API: create an interaction, poll if it runs in the background,
  * then extract the returned video bytes.
+ *
+ * The Interactions API / Omni models live on the v1beta endpoint, so this uses
+ * a dedicated client pinned to that API version.
  */
 
 const VIDEO_MODEL = process.env.GEMINI_VIDEO_MODEL || "gemini-omni-1.2-flash";
+
+let videoClient: GoogleGenAI | null = null;
+
+function getVideoClient(): GoogleGenAI {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error(
+      "GEMINI_API_KEY is not set. Copy .env.example to .env and add your key."
+    );
+  }
+  if (!videoClient) {
+    videoClient = new GoogleGenAI({
+      apiKey,
+      httpOptions: { apiVersion: "v1beta" },
+    });
+  }
+  return videoClient;
+}
 
 export type VideoAspect = "16:9" | "9:16";
 export type VideoResolution = "360p" | "720p" | "1080p";
@@ -63,7 +84,7 @@ export async function generateVideo(
   prompt: string,
   opts: VideoOptions = {}
 ): Promise<StudioVideo> {
-  const ai = getClient();
+  const ai = getVideoClient();
 
   const responseFormat: Record<string, string> = { type: "video" };
   if (opts.aspectRatio) responseFormat.aspect_ratio = opts.aspectRatio;
@@ -88,12 +109,15 @@ export async function generateVideo(
     throw new Error(`Video generation ${interaction.status}.`);
   }
 
-  const part = findVideoPart(interaction);
+  // v3 exposes a convenience `output_video`; fall back to a recursive search.
+  const ov = interaction?.output_video;
+  const part = ov && (ov.data || ov.uri) ? ov : findVideoPart(interaction);
   if (!part) throw new Error("The model returned no video.");
 
   let data: string | undefined = part.data;
   if (!data && part.uri) data = await downloadBase64(part.uri);
   if (!data) throw new Error("The model returned no video data.");
 
-  return { mimeType: part.mime_type || "video/mp4", data };
+  const mimeType = part.mime_type || part.mimeType || "video/mp4";
+  return { mimeType, data };
 }

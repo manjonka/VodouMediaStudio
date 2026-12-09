@@ -8,6 +8,8 @@ import ComingSoon from "./components/ComingSoon";
 import DirectorMode from "./components/DirectorMode";
 import ToolLanding, { type LandingConfig } from "./components/ToolLanding";
 import CreateWorldModal from "./components/CreateWorldModal";
+import ChooseWorldModal from "./components/ChooseWorldModal";
+import CreateCharacterModal from "./components/CreateCharacterModal";
 
 const WORLD_LANDING: LandingConfig = {
   createLabel: "Create World",
@@ -51,6 +53,8 @@ const CHARACTER_LANDING: LandingConfig = {
 export default function Home() {
   const [active, setActive] = useState("image");
   const [worldModalOpen, setWorldModalOpen] = useState(false);
+  const [chooseWorldOpen, setChooseWorldOpen] = useState(false);
+  const [charModalOpen, setCharModalOpen] = useState(false);
   const current = ALL.find((t) => t.key === active) ?? ALL[0];
 
   let view;
@@ -66,14 +70,34 @@ export default function Home() {
         <ToolLanding
           config={WORLD_LANDING}
           onCreate={() => setWorldModalOpen(true)}
+          onToolClick={(title) => {
+            if (title === "Create World") setWorldModalOpen(true);
+            else if (title === "3D World Cam") setChooseWorldOpen(true);
+          }}
         />
         {worldModalOpen && (
           <CreateWorldModal onClose={() => setWorldModalOpen(false)} />
         )}
+        {chooseWorldOpen && (
+          <ChooseWorldModal onClose={() => setChooseWorldOpen(false)} />
+        )}
       </>
     );
   } else if (active === "character") {
-    view = <ToolLanding config={CHARACTER_LANDING} />;
+    view = (
+      <>
+        <ToolLanding
+          config={CHARACTER_LANDING}
+          onCreate={() => setCharModalOpen(true)}
+          onToolClick={(title) => {
+            if (title === "Create Character") setCharModalOpen(true);
+          }}
+        />
+        {charModalOpen && (
+          <CreateCharacterModal onClose={() => setCharModalOpen(false)} />
+        )}
+      </>
+    );
   } else {
     view = (
       <ComingSoon

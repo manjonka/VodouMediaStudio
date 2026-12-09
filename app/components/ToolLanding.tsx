@@ -15,9 +15,11 @@ export interface LandingConfig {
 export default function ToolLanding({
   config,
   onCreate,
+  onToolClick,
 }: {
   config: LandingConfig;
   onCreate?: () => void;
+  onToolClick?: (title: string) => void;
 }) {
   return (
     <div className="page">
@@ -43,20 +45,26 @@ export default function ToolLanding({
 
       <div className="tool-list">
         {config.tools.map((t) => (
-          <div key={t.title} className="tool-row">
-            <div className="tool-thumb" aria-hidden />
-            <div className="tool-meta">
-              <div className="tool-row-title">
+          <button
+            key={t.title}
+            type="button"
+            className="tool-row"
+            onClick={() => onToolClick?.(t.title)}
+            disabled={!onToolClick}
+          >
+            <span className="tool-thumb" aria-hidden />
+            <span className="tool-meta">
+              <span className="tool-row-title">
                 {t.title}
                 {t.pinned && (
                   <span className="pin" title="Pinned">
                     ●
                   </span>
                 )}
-              </div>
-              <p className="tool-row-desc">{t.description}</p>
-            </div>
-          </div>
+              </span>
+              <span className="tool-row-desc">{t.description}</span>
+            </span>
+          </button>
         ))}
       </div>
     </div>
