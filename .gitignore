@@ -15,6 +15,9 @@
 # typescript
 *.tsbuildinfo
 
+# generated media (server-side store) — not source
+/.data/
+
 # misc
 .DS_Store
 *.pem

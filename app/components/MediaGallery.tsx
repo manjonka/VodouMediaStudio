@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useMedia } from "./MediaContext";
-import type { MediaType } from "@/lib/mediaStore";
+import type { MediaType } from "@/lib/mediaTypes";
 
 type Filter = "all" | MediaType;
 

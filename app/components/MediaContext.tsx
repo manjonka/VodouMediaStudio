@@ -5,26 +5,13 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useRef,
   useState,
   type ReactNode,
 } from "react";
-import {
-  deleteMedia,
-  getAllMedia,
-  putMedia,
-  type MediaType,
-} from "@/lib/mediaStore";
+import type { MediaMeta, MediaType } from "@/lib/mediaTypes";
 
-/** A media asset exposed to the UI: a blob object URL plus its metadata. */
-export interface MediaItem {
-  id: string;
-  type: MediaType;
-  url: string;
-  mimeType: string;
-  prompt: string;
-  createdAt: number;
-}
+/** A media asset as the UI uses it (server metadata + stable URL). */
+export type MediaItem = MediaMeta;
 
 interface MediaContextValue {
   media: MediaItem[];
@@ -42,86 +29,44 @@ const MediaContext = createContext<MediaContextValue | null>(null);
 
 export function MediaProvider({ children }: { children: ReactNode }) {
   const [media, setMedia] = useState<MediaItem[]>([]);
-  // Track object URLs so we can revoke them.
-  const urls = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
-    getAllMedia()
-      .then((records) => {
-        if (cancelled) return;
-        const items = records.map((r) => {
-          const url = URL.createObjectURL(r.blob);
-          urls.current.add(url);
-          return {
-            id: r.id,
-            type: r.type,
-            url,
-            mimeType: r.mimeType,
-            prompt: r.prompt,
-            createdAt: r.createdAt,
-          } satisfies MediaItem;
-        });
-        setMedia(items);
+    fetch("/api/media")
+      .then((r) => (r.ok ? r.json() : { media: [] }))
+      .then((data) => {
+        if (!cancelled && Array.isArray(data?.media)) setMedia(data.media);
       })
       .catch((err) => console.warn("[media] could not load library", err));
-
-    const live = urls.current;
     return () => {
       cancelled = true;
-      live.forEach((u) => URL.revokeObjectURL(u));
-      live.clear();
     };
   }, []);
 
   const addMedia = useCallback(
     async (dataUrl: string, meta: { type: MediaType; prompt: string }) => {
-      const blob = await (await fetch(dataUrl)).blob();
-      const record = {
-        id: crypto.randomUUID(),
-        type: meta.type,
-        blob,
-        mimeType: blob.type || "application/octet-stream",
-        prompt: meta.prompt,
-        createdAt: Date.now(),
-      };
-      try {
-        await putMedia(record);
-      } catch (err) {
-        // Quota or private-mode failure: keep it in-memory for the session.
-        console.warn("[media] could not persist; session only", err);
+      const res = await fetch("/api/media", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ dataUrl, type: meta.type, prompt: meta.prompt }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.media) {
+        console.warn("[media] could not save", data?.error);
+        return;
       }
-      const url = URL.createObjectURL(blob);
-      urls.current.add(url);
-      setMedia((prev) => [
-        {
-          id: record.id,
-          type: record.type,
-          url,
-          mimeType: record.mimeType,
-          prompt: record.prompt,
-          createdAt: record.createdAt,
-        },
-        ...prev,
-      ]);
+      setMedia((prev) => [data.media as MediaItem, ...prev]);
     },
     []
   );
 
   const removeMedia = useCallback(async (id: string) => {
     try {
-      await deleteMedia(id);
+      await fetch(`/api/media/${id}`, { method: "DELETE" });
     } catch (err) {
-      console.warn("[media] could not delete from store", err);
+      console.warn("[media] could not delete", err);
     }
-    setMedia((prev) => {
-      const gone = prev.find((m) => m.id === id);
-      if (gone) {
-        URL.revokeObjectURL(gone.url);
-        urls.current.delete(gone.url);
-      }
-      return prev.filter((m) => m.id !== id);
-    });
+    setMedia((prev) => prev.filter((m) => m.id !== id));
   }, []);
 
   const getDataUrl = useCallback(
