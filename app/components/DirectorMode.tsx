@@ -220,7 +220,7 @@ export default function DirectorMode() {
 
           <div className="audio-field">
             <span className="section-label">Narrator voice</span>
-            <div className="dir-voice-row">
+            <div className="voice-row">
               <select
                 className="audio-select"
                 value={voice}
@@ -234,7 +234,7 @@ export default function DirectorMode() {
               </select>
               <button
                 type="button"
-                className="dir-preview-btn"
+                className="voice-preview-btn"
                 onClick={previewVoice}
                 title={`Hear ${voice}`}
                 aria-label={`Preview the ${voice} voice`}
@@ -243,7 +243,7 @@ export default function DirectorMode() {
               </button>
             </div>
             {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-            <audio ref={previewRef} className="dir-preview-audio" />
+            <audio ref={previewRef} className="voice-preview-audio" />
           </div>
 
           {characters.length > 0 && (

@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { VOICES } from "@/lib/voices";
+import { useRef, useState } from "react";
+import { VOICES, voiceLabel } from "@/lib/voices";
 import { useMedia } from "./MediaContext";
 
 type Mode = "voiceover" | "dialogue" | "music";
@@ -34,6 +34,15 @@ export default function AudioStudio() {
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [mime, setMime] = useState<string>("audio/wav");
   const [lyrics, setLyrics] = useState<string | null>(null);
+  const previewRef = useRef<HTMLAudioElement | null>(null);
+
+  const previewVoice = (v: string) => {
+    const el = previewRef.current;
+    if (!el) return;
+    el.src = `/voice-samples/${v}.mp3`;
+    el.currentTime = 0;
+    void el.play().catch(() => {});
+  };
 
   const isMusic = mode === "music";
   const isDialogue = mode === "dialogue";
@@ -144,20 +153,31 @@ export default function AudioStudio() {
 
         {mode === "voiceover" && (
           <div className="audio-controls">
-            <label className="audio-field">
+            <div className="audio-field">
               <span className="section-label">Voice</span>
-              <select
-                className="audio-select"
-                value={voice}
-                onChange={(e) => setVoice(e.target.value)}
-              >
-                {VOICES.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-            </label>
+              <div className="voice-row">
+                <select
+                  className="audio-select"
+                  value={voice}
+                  onChange={(e) => setVoice(e.target.value)}
+                >
+                  {VOICES.map((v) => (
+                    <option key={v} value={v}>
+                      {voiceLabel(v)}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="voice-preview-btn"
+                  onClick={() => previewVoice(voice)}
+                  title={`Hear ${voice}`}
+                  aria-label={`Preview the ${voice} voice`}
+                >
+                  ▶
+                </button>
+              </div>
+            </div>
 
             <label className="audio-field audio-field-grow">
               <span className="section-label">Tone (optional)</span>
@@ -184,20 +204,31 @@ export default function AudioStudio() {
                   onChange={(e) => setSpk1Name(e.target.value)}
                 />
               </label>
-              <label className="audio-field">
+              <div className="audio-field">
                 <span className="section-label">Voice</span>
-                <select
-                  className="audio-select"
-                  value={spk1Voice}
-                  onChange={(e) => setSpk1Voice(e.target.value)}
-                >
-                  {VOICES.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <div className="voice-row">
+                  <select
+                    className="audio-select"
+                    value={spk1Voice}
+                    onChange={(e) => setSpk1Voice(e.target.value)}
+                  >
+                    {VOICES.map((v) => (
+                      <option key={v} value={v}>
+                        {voiceLabel(v)}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="voice-preview-btn"
+                    onClick={() => previewVoice(spk1Voice)}
+                    title={`Hear ${spk1Voice}`}
+                    aria-label={`Preview the ${spk1Voice} voice`}
+                  >
+                    ▶
+                  </button>
+                </div>
+              </div>
             </div>
             <div className="audio-controls">
               <label className="audio-field audio-field-grow">
@@ -209,20 +240,31 @@ export default function AudioStudio() {
                   onChange={(e) => setSpk2Name(e.target.value)}
                 />
               </label>
-              <label className="audio-field">
+              <div className="audio-field">
                 <span className="section-label">Voice</span>
-                <select
-                  className="audio-select"
-                  value={spk2Voice}
-                  onChange={(e) => setSpk2Voice(e.target.value)}
-                >
-                  {VOICES.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </select>
-              </label>
+                <div className="voice-row">
+                  <select
+                    className="audio-select"
+                    value={spk2Voice}
+                    onChange={(e) => setSpk2Voice(e.target.value)}
+                  >
+                    {VOICES.map((v) => (
+                      <option key={v} value={v}>
+                        {voiceLabel(v)}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className="voice-preview-btn"
+                    onClick={() => previewVoice(spk2Voice)}
+                    title={`Hear ${spk2Voice}`}
+                    aria-label={`Preview the ${spk2Voice} voice`}
+                  >
+                    ▶
+                  </button>
+                </div>
+              </div>
             </div>
             <p className="hint">
               Start each line with a speaker name that matches the fields above.
@@ -250,6 +292,9 @@ export default function AudioStudio() {
           </button>
         </div>
       </div>
+
+      {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+      <audio ref={previewRef} className="voice-preview-audio" />
 
       {error && <div className="error">{error}</div>}
 
