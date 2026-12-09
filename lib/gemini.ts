@@ -6,7 +6,17 @@ import { GoogleGenAI } from "@google/genai";
  * This module must never be imported into a client component.
  */
 
-const MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
+// 1K generations use the cheaper Flash model; 2K/4K require the Pro model,
+// which is the only one that supports the `imageSize` option.
+const FLASH_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
+const PRO_MODEL = process.env.GEMINI_PRO_IMAGE_MODEL || "gemini-3-pro-image";
+
+export type Resolution = "1K" | "2K" | "4K";
+
+export interface GenerateOptions {
+  aspectRatio?: string;
+  resolution?: Resolution;
+}
 
 let client: GoogleGenAI | null = null;
 
@@ -56,11 +66,26 @@ function extractImage(response: any): StudioImage {
 }
 
 /** Generate a brand-new image from a text prompt. */
-export async function generateImage(prompt: string): Promise<StudioImage> {
+export async function generateImage(
+  prompt: string,
+  opts: GenerateOptions = {}
+): Promise<StudioImage> {
   const ai = getClient();
+  const resolution = opts.resolution ?? "1K";
+  const usePro = resolution !== "1K";
+  const model = usePro ? PRO_MODEL : FLASH_MODEL;
+
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const imageConfig: Record<string, any> = {};
+  if (opts.aspectRatio) imageConfig.aspectRatio = opts.aspectRatio;
+  // `imageSize` is only supported by the Pro model; Flash rejects it, so we
+  // only send it when routing 2K/4K to Pro.
+  if (usePro) imageConfig.imageSize = resolution;
+
   const response = await ai.models.generateContent({
-    model: MODEL,
+    model,
     contents: prompt,
+    config: { imageConfig },
   });
   return extractImage(response);
 }
@@ -71,8 +96,9 @@ export async function editImage(
   instruction: string
 ): Promise<StudioImage> {
   const ai = getClient();
+  // Edits run on the Flash model and preserve the source image's framing.
   const response = await ai.models.generateContent({
-    model: MODEL,
+    model: FLASH_MODEL,
     contents: [
       {
         role: "user",

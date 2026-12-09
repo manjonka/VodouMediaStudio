@@ -11,6 +11,30 @@ interface StudioItem {
 
 type SaveFormat = "png" | "jpeg" | "webp";
 
+// Order matches the Output panel: portrait → square → landscape.
+const ASPECT_RATIOS = [
+  "9:16",
+  "2:3",
+  "3:4",
+  "4:5",
+  "1:1",
+  "5:4",
+  "4:3",
+  "3:2",
+  "16:9",
+  "21:9",
+] as const;
+const RESOLUTIONS = ["1K", "2K", "4K"] as const;
+
+// A small proportional glyph for each aspect ratio, like the reference UI.
+function ratioGlyphStyle(ratio: string): React.CSSProperties {
+  const [w, h] = ratio.split(":").map(Number);
+  const max = 18;
+  const width = w >= h ? max : Math.round((w / h) * max);
+  const height = h >= w ? max : Math.round((h / w) * max);
+  return { width, height };
+}
+
 async function postJSON(url: string, body: unknown) {
   const res = await fetch(url, {
     method: "POST",
@@ -32,6 +56,8 @@ export default function Home() {
   const [items, setItems] = useState<StudioItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editInstruction, setEditInstruction] = useState("");
+  const [aspectRatio, setAspectRatio] = useState<string>("1:1");
+  const [resolution, setResolution] = useState<string>("1K");
 
   const selected = useMemo(
     () => items.find((it) => it.id === selectedId) ?? null,
@@ -44,7 +70,11 @@ export default function Home() {
     setGenerating(true);
     setError(null);
     try {
-      const data = await postJSON("/api/generate", { prompt: trimmed });
+      const data = await postJSON("/api/generate", {
+        prompt: trimmed,
+        aspectRatio,
+        resolution,
+      });
       const item: StudioItem = {
         id: crypto.randomUUID(),
         dataUrl: data.dataUrl,
@@ -57,7 +87,7 @@ export default function Home() {
     } finally {
       setGenerating(false);
     }
-  }, [prompt, generating]);
+  }, [prompt, generating, aspectRatio, resolution]);
 
   const handleEdit = useCallback(async () => {
     const instruction = editInstruction.trim();
@@ -153,6 +183,44 @@ export default function Home() {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") handleGenerate();
           }}
         />
+        <div className="output">
+          <p className="section-label">Aspect ratio</p>
+          <div className="ratio-grid">
+            {ASPECT_RATIOS.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={`ratio-btn${aspectRatio === r ? " selected" : ""}`}
+                onClick={() => setAspectRatio(r)}
+                aria-pressed={aspectRatio === r}
+              >
+                <span className="ratio-glyph" style={ratioGlyphStyle(r)} />
+                <span className="ratio-label">{r}</span>
+              </button>
+            ))}
+          </div>
+
+          <p className="section-label">Resolution</p>
+          <div className="res-grid">
+            {RESOLUTIONS.map((res) => (
+              <button
+                key={res}
+                type="button"
+                className={`res-btn${resolution === res ? " selected" : ""}`}
+                onClick={() => setResolution(res)}
+                aria-pressed={resolution === res}
+              >
+                {res}
+              </button>
+            ))}
+          </div>
+          {resolution !== "1K" && (
+            <p className="hint">
+              {resolution} uses Gemini 3 Pro Image (higher quality, higher cost).
+            </p>
+          )}
+        </div>
+
         <div className="row">
           <span className="hint">Tip: press ⌘/Ctrl + Enter to generate.</span>
           <button

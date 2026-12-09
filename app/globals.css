@@ -189,6 +189,86 @@ body {
   overflow: hidden;
 }
 
+/* Output controls */
+.output {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 2px 2px;
+  border-top: 1px solid var(--border);
+}
+
+.ratio-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ratio-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 52px;
+  padding: 10px 8px 8px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--muted);
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.ratio-btn:hover {
+  border-color: var(--accent);
+}
+
+.ratio-btn.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
+.ratio-glyph {
+  display: block;
+  border: 1.5px solid currentColor;
+  border-radius: 3px;
+}
+
+.ratio-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.res-grid {
+  display: flex;
+  gap: 8px;
+}
+
+.res-btn {
+  flex: 1;
+  padding: 10px 12px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.res-btn:hover {
+  border-color: var(--accent);
+}
+
+.res-btn.selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+
 /* Lightbox */
 .backdrop {
   position: fixed;
