@@ -1,0 +1,350 @@
+"use client";
+
+import { useCallback, useMemo, useState } from "react";
+
+interface StudioItem {
+  id: string;
+  dataUrl: string; // current (possibly edited) image
+  prompt: string; // the original generation prompt
+  history: string[]; // edit instructions applied, in order
+}
+
+type SaveFormat = "png" | "jpeg" | "webp";
+
+// Order matches the Output panel: portrait → square → landscape.
+const ASPECT_RATIOS = [
+  "9:16",
+  "2:3",
+  "3:4",
+  "4:5",
+  "1:1",
+  "5:4",
+  "4:3",
+  "3:2",
+  "16:9",
+  "21:9",
+] as const;
+const RESOLUTIONS = ["1K", "2K", "4K"] as const;
+
+// A small proportional glyph for each aspect ratio, like the reference UI.
+function ratioGlyphStyle(ratio: string): React.CSSProperties {
+  const [w, h] = ratio.split(":").map(Number);
+  const max = 18;
+  const width = w >= h ? max : Math.round((w / h) * max);
+  const height = h >= w ? max : Math.round((h / w) * max);
+  return { width, height };
+}
+
+async function postJSON(url: string, body: unknown) {
+  const res = await fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data?.error || `Request failed (${res.status}).`);
+  }
+  return data as { dataUrl: string; mimeType: string };
+}
+
+export default function ImageStudio() {
+  const [prompt, setPrompt] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [items, setItems] = useState<StudioItem[]>([]);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [editInstruction, setEditInstruction] = useState("");
+  const [aspectRatio, setAspectRatio] = useState<string>("1:1");
+  const [resolution, setResolution] = useState<string>("1K");
+
+  const selected = useMemo(
+    () => items.find((it) => it.id === selectedId) ?? null,
+    [items, selectedId]
+  );
+
+  const handleGenerate = useCallback(async () => {
+    const trimmed = prompt.trim();
+    if (!trimmed || generating) return;
+    setGenerating(true);
+    setError(null);
+    try {
+      const data = await postJSON("/api/generate", {
+        prompt: trimmed,
+        aspectRatio,
+        resolution,
+      });
+      const item: StudioItem = {
+        id: crypto.randomUUID(),
+        dataUrl: data.dataUrl,
+        prompt: trimmed,
+        history: [],
+      };
+      setItems((prev) => [item, ...prev]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setGenerating(false);
+    }
+  }, [prompt, generating, aspectRatio, resolution]);
+
+  const handleEdit = useCallback(async () => {
+    const instruction = editInstruction.trim();
+    if (!selected || !instruction || editing) return;
+    setEditing(true);
+    setError(null);
+    try {
+      const data = await postJSON("/api/edit", {
+        dataUrl: selected.dataUrl,
+        instruction,
+      });
+      setItems((prev) =>
+        prev.map((it) =>
+          it.id === selected.id
+            ? {
+                ...it,
+                dataUrl: data.dataUrl,
+                history: [...it.history, instruction],
+              }
+            : it
+        )
+      );
+      setEditInstruction("");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setEditing(false);
+    }
+  }, [editInstruction, selected, editing]);
+
+  const handleSave = useCallback(
+    async (item: StudioItem, format: SaveFormat) => {
+      try {
+        const img = new Image();
+        img.src = item.dataUrl;
+        await img.decode();
+
+        const canvas = document.createElement("canvas");
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) throw new Error("Canvas is not supported in this browser.");
+
+        // JPEG has no alpha channel; paint a white background first.
+        if (format === "jpeg") {
+          ctx.fillStyle = "#ffffff";
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+        }
+        ctx.drawImage(img, 0, 0);
+
+        const mime = `image/${format}`;
+        const quality = format === "png" ? undefined : 0.95;
+
+        const blob: Blob | null = await new Promise((resolve) =>
+          canvas.toBlob(resolve, mime, quality)
+        );
+        if (!blob) {
+          throw new Error(`This browser cannot export ${format.toUpperCase()}.`);
+        }
+
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        const ext = format === "jpeg" ? "jpg" : format;
+        a.download = `vodou-${item.id.slice(0, 8)}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
+    },
+    []
+  );
+
+  return (
+    <div className="page">
+      <header className="header">
+        <h1 className="title">Image</h1>
+        <p className="subtitle">
+          Describe an image, generate it with Gemini, then click a thumbnail to
+          refine or save it.
+        </p>
+      </header>
+
+      <div className="composer">
+        <textarea
+          placeholder="e.g. A photorealistic portrait of an elderly fisherman at golden hour, 85mm lens, shallow depth of field"
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          onKeyDown={(e) => {
+            if ((e.metaKey || e.ctrlKey) && e.key === "Enter") handleGenerate();
+          }}
+        />
+        <div className="output">
+          <p className="section-label">Aspect ratio</p>
+          <div className="ratio-grid">
+            {ASPECT_RATIOS.map((r) => (
+              <button
+                key={r}
+                type="button"
+                className={`ratio-btn${aspectRatio === r ? " selected" : ""}`}
+                onClick={() => setAspectRatio(r)}
+                aria-pressed={aspectRatio === r}
+              >
+                <span className="ratio-glyph" style={ratioGlyphStyle(r)} />
+                <span className="ratio-label">{r}</span>
+              </button>
+            ))}
+          </div>
+
+          <p className="section-label">Resolution</p>
+          <div className="res-grid">
+            {RESOLUTIONS.map((res) => (
+              <button
+                key={res}
+                type="button"
+                className={`res-btn${resolution === res ? " selected" : ""}`}
+                onClick={() => setResolution(res)}
+                aria-pressed={resolution === res}
+              >
+                {res}
+              </button>
+            ))}
+          </div>
+          {resolution !== "1K" && (
+            <p className="hint">
+              {resolution} uses Gemini 3 Pro Image (higher quality, higher cost).
+            </p>
+          )}
+        </div>
+
+        <div className="row">
+          <span className="hint">Tip: press ⌘/Ctrl + Enter to generate.</span>
+          <button
+            className="btn btn-primary"
+            onClick={handleGenerate}
+            disabled={generating || !prompt.trim()}
+          >
+            {generating && <span className="spinner" />}
+            {generating ? "Generating…" : "Generate image"}
+          </button>
+        </div>
+      </div>
+
+      {error && <div className="error">{error}</div>}
+
+      {items.length === 0 ? (
+        <p className="empty">No images yet — your generations will appear here.</p>
+      ) : (
+        <div className="grid">
+          {items.map((item) => (
+            <button
+              key={item.id}
+              className="thumb"
+              onClick={() => {
+                setSelectedId(item.id);
+                setEditInstruction("");
+                setError(null);
+              }}
+              title="Click to expand, edit, or save"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={item.dataUrl} alt={item.prompt} />
+              <span className="caption">{item.prompt}</span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      {selected && (
+        <div
+          className="backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedId(null);
+          }}
+        >
+          <div className="lightbox">
+            <button
+              className="close"
+              onClick={() => setSelectedId(null)}
+              aria-label="Close"
+            >
+              ×
+            </button>
+
+            <div className="preview">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={selected.dataUrl} alt={selected.prompt} />
+            </div>
+
+            <div className="lightbox-side">
+              <div>
+                <p className="section-label">Prompt</p>
+                <p className="prompt-text">{selected.prompt}</p>
+              </div>
+
+              {selected.history.length > 0 && (
+                <div>
+                  <p className="section-label">Edits applied</p>
+                  <ol className="history">
+                    {selected.history.map((h, i) => (
+                      <li key={i}>{h}</li>
+                    ))}
+                  </ol>
+                </div>
+              )}
+
+              <div className="edit-box">
+                <p className="section-label">Edit with an instruction</p>
+                <textarea
+                  placeholder="e.g. make it nighttime, add soft rain, warmer tones"
+                  value={editInstruction}
+                  onChange={(e) => setEditInstruction(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter")
+                      handleEdit();
+                  }}
+                />
+                <button
+                  className="btn btn-primary"
+                  onClick={handleEdit}
+                  disabled={editing || !editInstruction.trim()}
+                >
+                  {editing && <span className="spinner" />}
+                  {editing ? "Applying…" : "Apply edit"}
+                </button>
+              </div>
+
+              <div>
+                <p className="section-label">Save as</p>
+                <div className="save-row">
+                  <button
+                    className="btn"
+                    onClick={() => handleSave(selected, "png")}
+                  >
+                    PNG
+                  </button>
+                  <button
+                    className="btn"
+                    onClick={() => handleSave(selected, "jpeg")}
+                  >
+                    JPG
+                  </button>
+                  <button
+                    className="btn"
+                    onClick={() => handleSave(selected, "webp")}
+                  >
+                    WEBP
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
