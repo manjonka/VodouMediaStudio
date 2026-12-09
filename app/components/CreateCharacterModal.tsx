@@ -3,9 +3,9 @@
 import { useRef, useState } from "react";
 import { useCharacters } from "./CharacterContext";
 
-type Mode = "menu" | "describe" | "image";
+type Mode = "menu" | "describe" | "image" | "build";
 
-const CHOICES: { key: Mode | "build"; label: string; gradient: string }[] = [
+const CHOICES: { key: Mode; label: string; gradient: string }[] = [
   {
     key: "image",
     label: "Start from an image",
@@ -27,7 +27,50 @@ const TITLES: Record<Mode, string> = {
   menu: "Create a character",
   describe: "Describe your character",
   image: "Start from an image",
+  build: "Build your character",
 };
+
+// Attribute options for the Build flow (single-select each).
+const LOOK_VIBE = [
+  "Photorealistic",
+  "Cinematic",
+  "Editorial",
+  "Fantasy",
+  "Stylized 3D",
+];
+const GENDER = ["Female", "Male", "Androgynous"];
+const ETHNICITY = [
+  "Any",
+  "African",
+  "East Asian",
+  "South Asian",
+  "Hispanic / Latino",
+  "Middle Eastern",
+  "White / European",
+  "Mixed",
+];
+const AGE_RANGE = ["Child", "Teen", "20s", "30s", "40s", "50s", "60+"];
+
+/** Compose a reference-portrait prompt from the selected Build attributes. */
+function buildPrompt(opts: {
+  lookVibe: string;
+  gender: string;
+  ethnicity: string;
+  ageRange: string;
+  details: string;
+}): string {
+  const g = opts.gender.toLowerCase();
+  const eth = opts.ethnicity !== "Any" ? `${opts.ethnicity} ` : "";
+  let subject: string;
+  if (opts.ageRange === "Child") subject = `${eth}${g} child`;
+  else if (opts.ageRange === "Teen") subject = `${eth}${g} teenager`;
+  else subject = `${eth}${g} adult in their ${opts.ageRange}`;
+
+  let prompt = `Full-body character reference portrait of a ${subject}, ${opts.lookVibe.toLowerCase()} look`;
+  if (opts.details.trim()) prompt += `. ${opts.details.trim()}`;
+  prompt += `. Single subject, front-facing, neutral studio background, soft even lighting, sharp focus.`;
+  return prompt;
+}
 
 export default function CreateCharacterModal({
   onClose,
@@ -43,19 +86,24 @@ export default function CreateCharacterModal({
   const [error, setError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
+  // Build-flow attribute selections.
+  const [lookVibe, setLookVibe] = useState(LOOK_VIBE[0]);
+  const [gender, setGender] = useState(GENDER[0]);
+  const [ethnicity, setEthnicity] = useState(ETHNICITY[0]);
+  const [ageRange, setAgeRange] = useState("30s");
+
   const goMenu = () => {
     setMode("menu");
     setError(null);
   };
 
-  const handleGenerate = async () => {
+  /** Generate a reference image from a prompt and save it as a character. */
+  const generateCharacter = async (prompt: string, description?: string) => {
     const n = name.trim();
-    const d = description.trim();
-    if (!n || !d || busy) return;
+    if (!n || busy) return;
     setBusy(true);
     setError(null);
     try {
-      const prompt = `Full-body character reference portrait of ${d}. Single subject, front-facing, neutral studio background, soft even lighting, photorealistic, sharp focus.`;
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -65,13 +113,31 @@ export default function CreateCharacterModal({
       if (!res.ok) {
         throw new Error(data?.error || `Request failed (${res.status}).`);
       }
-      addCharacter({ name: n, description: d, dataUrl: data.dataUrl });
+      addCharacter({ name: n, description, dataUrl: data.dataUrl });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
     }
+  };
+
+  const handleGenerate = () => {
+    const d = description.trim();
+    if (!d) return;
+    const prompt = `Full-body character reference portrait of ${d}. Single subject, front-facing, neutral studio background, soft even lighting, photorealistic, sharp focus.`;
+    void generateCharacter(prompt, d);
+  };
+
+  const handleBuild = () => {
+    const prompt = buildPrompt({
+      lookVibe,
+      gender,
+      ethnicity,
+      ageRange,
+      details: description,
+    });
+    void generateCharacter(prompt, prompt);
   };
 
   const handleFile = (file: File | undefined) => {
@@ -133,10 +199,7 @@ export default function CreateCharacterModal({
                 key={c.key}
                 type="button"
                 className="char-card"
-                disabled={c.key === "build"}
-                onClick={() => {
-                  if (c.key === "describe" || c.key === "image") setMode(c.key);
-                }}
+                onClick={() => setMode(c.key)}
               >
                 <span
                   className="char-thumb"
@@ -144,9 +207,6 @@ export default function CreateCharacterModal({
                   aria-hidden
                 />
                 <span className="char-label">{c.label}</span>
-                {c.key === "build" && (
-                  <span className="cs-badge">Coming soon</span>
-                )}
               </button>
             ))}
           </div>
@@ -242,6 +302,98 @@ export default function CreateCharacterModal({
             </div>
           </div>
         )}
+
+        {mode === "build" && (
+          <div className="char-form">
+            <label className="char-field">
+              <span className="section-label">Name</span>
+              <input
+                className="char-input"
+                placeholder="e.g. Mara the ranger"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+              />
+            </label>
+
+            <AttrGroup
+              label="Look vibe"
+              options={LOOK_VIBE}
+              value={lookVibe}
+              onChange={setLookVibe}
+            />
+            <AttrGroup
+              label="Gender"
+              options={GENDER}
+              value={gender}
+              onChange={setGender}
+            />
+            <AttrGroup
+              label="Ethnicity"
+              options={ETHNICITY}
+              value={ethnicity}
+              onChange={setEthnicity}
+            />
+            <AttrGroup
+              label="Age range"
+              options={AGE_RANGE}
+              value={ageRange}
+              onChange={setAgeRange}
+            />
+
+            <label className="char-field">
+              <span className="section-label">Extra details (optional)</span>
+              <textarea
+                className="modal-textarea"
+                placeholder="e.g. freckles, a scar over one eyebrow, wearing a wool coat"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+              />
+            </label>
+
+            {error && <div className="error">{error}</div>}
+            <div className="char-actions">
+              <button
+                className="btn btn-primary"
+                onClick={handleBuild}
+                disabled={busy || !name.trim()}
+              >
+                {busy && <span className="spinner" />}
+                {busy ? "Generating…" : "Generate character"}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function AttrGroup({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: string[];
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="char-field">
+      <span className="section-label">{label}</span>
+      <div className="attr-chips">
+        {options.map((o) => (
+          <button
+            key={o}
+            type="button"
+            className={`attr-chip${value === o ? " selected" : ""}`}
+            onClick={() => onChange(o)}
+            aria-pressed={value === o}
+          >
+            {o}
+          </button>
+        ))}
       </div>
     </div>
   );
