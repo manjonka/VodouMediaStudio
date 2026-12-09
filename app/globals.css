@@ -756,6 +756,33 @@ body {
   margin-top: 4px;
 }
 
+.dir-voice-row {
+  display: flex;
+  gap: 6px;
+  align-items: stretch;
+}
+
+.dir-preview-btn {
+  flex: 0 0 auto;
+  width: 34px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel-2);
+  color: var(--accent);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+
+.dir-preview-btn:hover {
+  border-color: var(--accent);
+  background: var(--panel);
+}
+
+.dir-preview-audio {
+  display: none;
+}
+
 .dir-storyboard {
   margin-top: 24px;
 }

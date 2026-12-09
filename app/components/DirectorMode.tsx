@@ -4,7 +4,7 @@ import { useCallback, useRef, useState } from "react";
 import { useCharacters } from "./CharacterContext";
 import { useWorlds } from "./WorldContext";
 import { useMedia } from "./MediaContext";
-import { VOICES } from "@/lib/voices";
+import { VOICES, voiceLabel } from "@/lib/voices";
 
 /** A storyboard scene plus the media produced for it. */
 interface Scene {
@@ -59,6 +59,15 @@ export default function DirectorMode() {
   const [current, setCurrent] = useState(-1);
   const [playing, setPlaying] = useState(false);
   const audioRefs = useRef<(HTMLAudioElement | null)[]>([]);
+  const previewRef = useRef<HTMLAudioElement | null>(null);
+
+  const previewVoice = () => {
+    const el = previewRef.current;
+    if (!el) return;
+    el.src = `/voice-samples/${voice}.mp3`;
+    el.currentTime = 0;
+    void el.play().catch(() => {});
+  };
 
   const character = characters.find((c) => c.id === charId) ?? null;
   const world = worlds.find((w) => w.id === worldId) ?? null;
@@ -209,20 +218,33 @@ export default function DirectorMode() {
             </select>
           </label>
 
-          <label className="audio-field">
+          <div className="audio-field">
             <span className="section-label">Narrator voice</span>
-            <select
-              className="audio-select"
-              value={voice}
-              onChange={(e) => setVoice(e.target.value)}
-            >
-              {VOICES.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
+            <div className="dir-voice-row">
+              <select
+                className="audio-select"
+                value={voice}
+                onChange={(e) => setVoice(e.target.value)}
+              >
+                {VOICES.map((v) => (
+                  <option key={v} value={v}>
+                    {voiceLabel(v)}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="dir-preview-btn"
+                onClick={previewVoice}
+                title={`Hear ${voice}`}
+                aria-label={`Preview the ${voice} voice`}
+              >
+                ▶
+              </button>
+            </div>
+            {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+            <audio ref={previewRef} className="dir-preview-audio" />
+          </div>
 
           {characters.length > 0 && (
             <label className="audio-field">
