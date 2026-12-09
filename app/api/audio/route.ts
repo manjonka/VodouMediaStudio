@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { generateSpeech, VOICES } from "@/lib/audio";
+import { generateSpeech, generateMusic, VOICES } from "@/lib/audio";
 
 // Node.js runtime (the SDK is not edge-compatible); allow headroom for the
-// Interactions call.
+// Interactions call (music can take up to ~2 minutes to render).
 export const runtime = "nodejs";
-export const maxDuration = 120;
+export const maxDuration = 300;
 
 // Guard against very long inputs (the Lite TTS model caps at ~8k input tokens).
 const MAX_CHARS = 5000;
@@ -12,8 +12,32 @@ const MAX_CHARS = 5000;
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => null);
-    const text =
-      body && typeof body.text === "string" ? body.text.trim() : "";
+    const mode = body && body.mode === "music" ? "music" : "speech";
+
+    if (mode === "music") {
+      const prompt =
+        body && typeof body.prompt === "string" ? body.prompt.trim() : "";
+      if (!prompt) {
+        return NextResponse.json(
+          { error: "A music description is required." },
+          { status: 400 }
+        );
+      }
+      if (prompt.length > MAX_CHARS) {
+        return NextResponse.json(
+          { error: `Description is too long (max ${MAX_CHARS} characters).` },
+          { status: 400 }
+        );
+      }
+      const music = await generateMusic(prompt);
+      return NextResponse.json({
+        mimeType: music.mimeType,
+        dataUrl: `data:${music.mimeType};base64,${music.data}`,
+        lyrics: music.lyrics,
+      });
+    }
+
+    const text = body && typeof body.text === "string" ? body.text.trim() : "";
     if (!text) {
       return NextResponse.json(
         { error: "Some text is required." },
@@ -45,7 +69,7 @@ export async function POST(req: NextRequest) {
     });
   } catch (err) {
     const message =
-      err instanceof Error ? err.message : "Speech generation failed.";
+      err instanceof Error ? err.message : "Audio generation failed.";
     console.error("[api/audio]", message);
     return NextResponse.json({ error: message }, { status: 500 });
   }
