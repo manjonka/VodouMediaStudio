@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useCharacters } from "./CharacterContext";
+import { downscaleDataUrl } from "@/lib/downscale";
 
 type Mode = "menu" | "describe" | "image" | "build";
 
@@ -113,7 +114,8 @@ export default function CreateCharacterModal({
       if (!res.ok) {
         throw new Error(data?.error || `Request failed (${res.status}).`);
       }
-      addCharacter({ name: n, description, dataUrl: data.dataUrl });
+      const dataUrl = await downscaleDataUrl(data.dataUrl);
+      addCharacter({ name: n, description, dataUrl });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));
@@ -154,11 +156,17 @@ export default function CreateCharacterModal({
     reader.readAsDataURL(file);
   };
 
-  const handleSaveUpload = () => {
+  const handleSaveUpload = async () => {
     const n = name.trim();
-    if (!n || !uploadUrl) return;
-    addCharacter({ name: n, dataUrl: uploadUrl });
-    onClose();
+    if (!n || !uploadUrl || busy) return;
+    setBusy(true);
+    try {
+      const dataUrl = await downscaleDataUrl(uploadUrl);
+      addCharacter({ name: n, dataUrl });
+      onClose();
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -295,9 +303,10 @@ export default function CreateCharacterModal({
               <button
                 className="btn btn-primary"
                 onClick={handleSaveUpload}
-                disabled={!name.trim() || !uploadUrl}
+                disabled={busy || !name.trim() || !uploadUrl}
               >
-                Save character
+                {busy && <span className="spinner" />}
+                {busy ? "Saving…" : "Save character"}
               </button>
             </div>
           </div>
