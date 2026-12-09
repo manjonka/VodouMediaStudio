@@ -591,6 +591,66 @@ body {
   border: 1px solid var(--border);
 }
 
+/* Audio tool */
+.audio-controls {
+  display: flex;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+}
+
+.audio-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.audio-field .section-label {
+  margin: 0;
+}
+
+.audio-field-grow {
+  flex: 1 1 260px;
+}
+
+.audio-select,
+.audio-input {
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  padding: 10px 12px;
+  font-size: 14px;
+  font-family: inherit;
+}
+
+.audio-select {
+  min-width: 160px;
+}
+
+.audio-input {
+  width: 100%;
+}
+
+.audio-select:focus,
+.audio-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.audio-result {
+  margin-top: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.audio-player {
+  width: 100%;
+  max-width: 520px;
+}
+
 /* World main-area workspace placeholder */
 .world-workspace {
   display: flex;

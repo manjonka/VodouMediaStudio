@@ -16,6 +16,7 @@ import WorldPanel from "./components/WorldPanel";
 import WorldLibrary from "./components/WorldLibrary";
 import { useWorlds, type World } from "./components/WorldContext";
 import CastInScene from "./components/CastInScene";
+import AudioStudio from "./components/AudioStudio";
 
 // three.js viewer is browser-only; keep it out of the server bundle.
 const WorldViewer = dynamic(() => import("./components/WorldViewer"), {
@@ -125,6 +126,8 @@ export default function Home() {
     view = <VideoStudio />;
   } else if (active === "director") {
     view = <DirectorMode />;
+  } else if (active === "audio") {
+    view = <AudioStudio />;
   } else if (active === "world") {
     // The World landing renders in a secondary panel beside the sidebar (see
     // the layout below); the main area holds the world workspace + modals.

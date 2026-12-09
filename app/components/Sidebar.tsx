@@ -141,7 +141,7 @@ export const TOOLS: NavItem[] = [
     key: "audio",
     label: "Audio",
     blurb: "Generate voiceover, music, and sound.",
-    available: false,
+    available: true,
     icon: icons.audio,
   },
   {
