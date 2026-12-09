@@ -16,6 +16,11 @@ export type Resolution = "1K" | "2K" | "4K";
 export interface GenerateOptions {
   aspectRatio?: string;
   resolution?: Resolution;
+  /**
+   * Optional reference images (e.g. a saved character) whose likeness the model
+   * should carry into the generated image.
+   */
+  references?: StudioImage[];
 }
 
 let client: GoogleGenAI | null = null;
@@ -82,9 +87,26 @@ export async function generateImage(
   // only send it when routing 2K/4K to Pro.
   if (usePro) imageConfig.imageSize = resolution;
 
+  // With reference images, send a parts array (images first, then the prompt)
+  // so the model conditions the output on them; otherwise a plain string.
+  const refs = opts.references ?? [];
+  const contents = refs.length
+    ? [
+        {
+          role: "user",
+          parts: [
+            ...refs.map((r) => ({
+              inlineData: { mimeType: r.mimeType, data: r.data },
+            })),
+            { text: prompt },
+          ],
+        },
+      ]
+    : prompt;
+
   const response = await ai.models.generateContent({
     model,
-    contents: prompt,
+    contents,
     config: { imageConfig },
   });
   return extractImage(response);

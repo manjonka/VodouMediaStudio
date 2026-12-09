@@ -134,7 +134,7 @@ export const TOOLS: NavItem[] = [
     key: "character",
     label: "Character",
     blurb: "Create and reuse consistent characters.",
-    available: false,
+    available: true,
     icon: icons.character,
   },
   {

@@ -10,6 +10,8 @@ import ToolLanding, { type LandingConfig } from "./components/ToolLanding";
 import CreateWorldModal from "./components/CreateWorldModal";
 import ChooseWorldModal from "./components/ChooseWorldModal";
 import CreateCharacterModal from "./components/CreateCharacterModal";
+import CharacterLibrary from "./components/CharacterLibrary";
+import { CharacterProvider } from "./components/CharacterContext";
 
 const WORLD_LANDING: LandingConfig = {
   createLabel: "Create World",
@@ -93,6 +95,7 @@ export default function Home() {
             if (title === "Create Character") setCharModalOpen(true);
           }}
         />
+        <CharacterLibrary />
         {charModalOpen && (
           <CreateCharacterModal onClose={() => setCharModalOpen(false)} />
         )}
@@ -109,9 +112,11 @@ export default function Home() {
   }
 
   return (
-    <div className="app">
-      <Sidebar active={active} onSelect={setActive} />
-      <main className="app-main">{view}</main>
-    </div>
+    <CharacterProvider>
+      <div className="app">
+        <Sidebar active={active} onSelect={setActive} />
+        <main className="app-main">{view}</main>
+      </div>
+    </CharacterProvider>
   );
 }

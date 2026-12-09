@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { useCharacters } from "./CharacterContext";
 
 interface StudioItem {
   id: string;
@@ -49,6 +50,8 @@ async function postJSON(url: string, body: unknown) {
 }
 
 export default function ImageStudio() {
+  const { characters } = useCharacters();
+  const [selectedCharId, setSelectedCharId] = useState<string | null>(null);
   const [prompt, setPrompt] = useState("");
   const [generating, setGenerating] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -70,15 +73,23 @@ export default function ImageStudio() {
     setGenerating(true);
     setError(null);
     try {
+      const character =
+        characters.find((c) => c.id === selectedCharId) ?? null;
+      // When a character is selected, pass its reference image and nudge the
+      // model to keep the likeness consistent.
+      const finalPrompt = character
+        ? `${trimmed}\n\nFeature this exact character — keep their face, hair, and overall identity consistent with the reference image.`
+        : trimmed;
       const data = await postJSON("/api/generate", {
-        prompt: trimmed,
+        prompt: finalPrompt,
         aspectRatio,
         resolution,
+        references: character ? [character.dataUrl] : [],
       });
       const item: StudioItem = {
         id: crypto.randomUUID(),
         dataUrl: data.dataUrl,
-        prompt: trimmed,
+        prompt: character ? `${trimmed}  ·  with ${character.name}` : trimmed,
         history: [],
       };
       setItems((prev) => [item, ...prev]);
@@ -87,7 +98,7 @@ export default function ImageStudio() {
     } finally {
       setGenerating(false);
     }
-  }, [prompt, generating, aspectRatio, resolution]);
+  }, [prompt, generating, aspectRatio, resolution, characters, selectedCharId]);
 
   const handleEdit = useCallback(async () => {
     const instruction = editInstruction.trim();
@@ -218,6 +229,36 @@ export default function ImageStudio() {
             <p className="hint">
               {resolution} uses Gemini 3 Pro Image (higher quality, higher cost).
             </p>
+          )}
+
+          {characters.length > 0 && (
+            <>
+              <p className="section-label">Character</p>
+              <div className="char-picker">
+                {characters.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    className={`char-chip${
+                      selectedCharId === c.id ? " selected" : ""
+                    }`}
+                    onClick={() =>
+                      setSelectedCharId((prev) => (prev === c.id ? null : c.id))
+                    }
+                    aria-pressed={selectedCharId === c.id}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={c.dataUrl} alt={c.name} />
+                    <span>{c.name}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="hint">
+                {selectedCharId
+                  ? "Your generation will feature this character."
+                  : "Pick a character to feature it in your generation."}
+              </p>
+            </>
           )}
         </div>
 

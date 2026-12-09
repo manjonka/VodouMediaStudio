@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { generateImage, type Resolution } from "@/lib/gemini";
+import { generateImage, type Resolution, type StudioImage } from "@/lib/gemini";
 
 // Run on the Node.js runtime (the SDK is not edge-compatible) and allow up to
 // 60s, since image generation can take a while.
@@ -19,6 +19,19 @@ const ASPECT_RATIOS = [
   "21:9",
 ] as const;
 const RESOLUTIONS: Resolution[] = ["1K", "2K", "4K"];
+
+// At most this many reference images (e.g. selected characters) per request.
+const MAX_REFERENCES = 3;
+
+const DATA_URL_RE = /^data:([^;]+);base64,(.+)$/s;
+
+/** Parse a `data:<mime>;base64,<payload>` URL into a StudioImage, or null. */
+function parseDataUrl(value: unknown): StudioImage | null {
+  if (typeof value !== "string") return null;
+  const match = value.match(DATA_URL_RE);
+  if (!match) return null;
+  return { mimeType: match[1], data: match[2] };
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -41,7 +54,18 @@ export async function POST(req: NextRequest) {
       ? (body.resolution as Resolution)
       : "1K";
 
-    const image = await generateImage(prompt, { aspectRatio, resolution });
+    const references = Array.isArray(body?.references)
+      ? body.references
+          .map(parseDataUrl)
+          .filter((r: StudioImage | null): r is StudioImage => r !== null)
+          .slice(0, MAX_REFERENCES)
+      : [];
+
+    const image = await generateImage(prompt, {
+      aspectRatio,
+      resolution,
+      references,
+    });
     return NextResponse.json({
       mimeType: image.mimeType,
       dataUrl: `data:${image.mimeType};base64,${image.data}`,
