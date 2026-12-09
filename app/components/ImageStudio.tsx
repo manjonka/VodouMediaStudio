@@ -59,7 +59,7 @@ export default function ImageStudio() {
   const [items, setItems] = useState<StudioItem[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editInstruction, setEditInstruction] = useState("");
-  const [aspectRatio, setAspectRatio] = useState<string>("1:1");
+  const [aspectRatio, setAspectRatio] = useState<string>("16:9");
   const [resolution, setResolution] = useState<string>("1K");
 
   const selected = useMemo(
