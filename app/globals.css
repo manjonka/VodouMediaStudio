@@ -1277,6 +1277,25 @@ body {
   border-color: var(--accent);
 }
 
+/* "Use brand kit" toggle in the generators */
+.dir-brand-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.dir-brand-toggle input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
 .dir-export-note a {
   color: var(--accent);
 }

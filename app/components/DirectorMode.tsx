@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useCharacters } from "./CharacterContext";
 import { useWorlds } from "./WorldContext";
 import { useMedia } from "./MediaContext";
+import { useBrandKit } from "./useBrandKit";
+import { brandNudge, hasBrand } from "@/lib/brandPrompt";
 import { VOICES, voiceLabel } from "@/lib/voices";
 
 /** A storyboard scene plus the media produced for it. */
@@ -83,8 +85,11 @@ export default function DirectorMode({
   const { characters } = useCharacters();
   const { worlds } = useWorlds();
   const { addMedia } = useMedia();
+  const brand = useBrandKit();
+  const brandAvailable = hasBrand(brand);
 
   const [concept, setConcept] = useState("");
+  const [useBrand, setUseBrand] = useState(false);
   const [charId, setCharId] = useState<string>("");
   const [worldId, setWorldId] = useState<string>("");
   const [voice, setVoice] = useState<string>("Kore");
@@ -285,6 +290,7 @@ export default function DirectorMode({
     const worldNudge = world
       ? "\n\nSet this shot within the provided environment image."
       : "";
+    const brandBit = useBrand ? brandNudge(brand) : "";
 
     // Snapshot the ids so edits mid-run don't shift the loop.
     const list = scenes;
@@ -296,7 +302,7 @@ export default function DirectorMode({
         if (world) references.push(world.imageUrl);
 
         const img = await postJSON("/api/generate", {
-          prompt: scene.visual + charNudge + worldNudge,
+          prompt: scene.visual + charNudge + worldNudge + brandBit,
           aspectRatio: "16:9",
           resolution: "1K",
           references,
@@ -332,7 +338,17 @@ export default function DirectorMode({
       }
     }
     setProducing(false);
-  }, [producing, directing, scenes, character, world, voice, addMedia]);
+  }, [
+    producing,
+    directing,
+    scenes,
+    character,
+    world,
+    voice,
+    addMedia,
+    useBrand,
+    brand,
+  ]);
 
   // Animate one scene's still into a short clip via the Video tool (on demand —
   // video generation is slow and costed per clip).
@@ -583,6 +599,20 @@ export default function DirectorMode({
             </label>
           )}
         </div>
+
+        {brandAvailable && (
+          <label className="dir-brand-toggle">
+            <input
+              type="checkbox"
+              checked={useBrand}
+              onChange={(e) => setUseBrand(e.target.checked)}
+            />
+            <span>
+              Use brand kit{brand?.name ? ` (${brand.name})` : ""} — applies your
+              palette and voice to every scene
+            </span>
+          </label>
+        )}
 
         <div className="row">
           <span className="hint">

@@ -3,6 +3,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { useCharacters } from "./CharacterContext";
 import { useMedia } from "./MediaContext";
+import { useBrandKit } from "./useBrandKit";
+import { brandNudge, hasBrand } from "@/lib/brandPrompt";
 
 interface StudioItem {
   id: string;
@@ -64,6 +66,9 @@ export default function ImageStudio() {
   const [editInstruction, setEditInstruction] = useState("");
   const [aspectRatio, setAspectRatio] = useState<string>("16:9");
   const [resolution, setResolution] = useState<string>("1K");
+  const [useBrand, setUseBrand] = useState(false);
+  const brand = useBrandKit();
+  const brandAvailable = hasBrand(brand);
 
   const selected = useMemo(
     () => items.find((it) => it.id === selectedId) ?? null,
@@ -112,6 +117,7 @@ export default function ImageStudio() {
           mediaRefs.length > 1 ? "s" : ""
         } as visual guidance for subject and style.`;
       }
+      if (useBrand) finalPrompt += brandNudge(brand);
       const data = await postJSON("/api/generate", {
         prompt: finalPrompt,
         aspectRatio,
@@ -141,6 +147,8 @@ export default function ImageStudio() {
     addMedia,
     refIds,
     getDataUrl,
+    useBrand,
+    brand,
   ]);
 
   const handleEdit = useCallback(async () => {
@@ -331,6 +339,19 @@ export default function ImageStudio() {
                   : "Pick saved images to guide the look of your generation."}
               </p>
             </>
+          )}
+          {brandAvailable && (
+            <label className="dir-brand-toggle">
+              <input
+                type="checkbox"
+                checked={useBrand}
+                onChange={(e) => setUseBrand(e.target.checked)}
+              />
+              <span>
+                Use brand kit{brand?.name ? ` (${brand.name})` : ""} — applies
+                your palette and voice
+              </span>
+            </label>
           )}
         </div>
 
