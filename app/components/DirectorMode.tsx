@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useCharacters } from "./CharacterContext";
 import { useWorlds } from "./WorldContext";
 import { useMedia } from "./MediaContext";
@@ -30,6 +30,25 @@ async function toDataUrl(url: string): Promise<string> {
     fr.onerror = () => reject(fr.error ?? new Error("Could not read media."));
     fr.readAsDataURL(blob);
   });
+}
+
+/** A saved project as returned by /api/projects (scenes reference media URLs). */
+interface SavedProject {
+  id: string;
+  title: string;
+  concept: string;
+  sceneCount: number;
+  voice: string;
+  charId: string;
+  worldId: string;
+  scenes: {
+    title: string;
+    visual: string;
+    narration: string;
+    imageUrl?: string;
+    audioUrl?: string;
+    videoUrl?: string;
+  }[];
 }
 
 const SCENE_COUNTS = [3, 4, 5, 6];
@@ -74,8 +93,112 @@ export default function DirectorMode() {
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportUrl, setExportUrl] = useState<string | null>(null);
+  const [projects, setProjects] = useState<SavedProject[]>([]);
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const [savingProject, setSavingProject] = useState(false);
   const audioRefs = useRef<(HTMLAudioElement | null)[]>([]);
   const previewRef = useRef<HTMLAudioElement | null>(null);
+
+  // Load the saved-project list once on mount.
+  const refreshProjects = useCallback(async () => {
+    try {
+      const res = await fetch("/api/projects");
+      const data = res.ok ? await res.json() : { projects: [] };
+      if (Array.isArray(data?.projects)) setProjects(data.projects);
+    } catch {
+      /* listing is best-effort */
+    }
+  }, []);
+  useEffect(() => {
+    void refreshProjects();
+  }, [refreshProjects]);
+
+  // Save the current storyboard (creating, or updating the loaded project).
+  const handleSaveProject = useCallback(async () => {
+    if (savingProject || producing || scenes.length === 0) return;
+    setSavingProject(true);
+    setError(null);
+    try {
+      const data = await postJSON("/api/projects", {
+        id: projectId ?? undefined,
+        title: title || "Untitled project",
+        concept,
+        sceneCount,
+        voice,
+        charId,
+        worldId,
+        scenes: scenes.map((s) => ({
+          title: s.title,
+          visual: s.visual,
+          narration: s.narration,
+          imageUrl: s.imageUrl,
+          audioUrl: s.audioUrl,
+          videoUrl: s.videoUrl,
+        })),
+      });
+      if (data?.project?.id) setProjectId(data.project.id);
+      await refreshProjects();
+    } catch (e) {
+      setError(msg(e));
+    } finally {
+      setSavingProject(false);
+    }
+  }, [
+    savingProject,
+    producing,
+    scenes,
+    projectId,
+    title,
+    concept,
+    sceneCount,
+    voice,
+    charId,
+    worldId,
+    refreshProjects,
+  ]);
+
+  // Load a saved project back into the editor.
+  const loadProject = useCallback(
+    (p: SavedProject) => {
+      if (producing) return;
+      setConcept(p.concept ?? "");
+      setSceneCount(p.sceneCount || p.scenes.length || 4);
+      setVoice(p.voice || "Kore");
+      setCharId(p.charId ?? "");
+      setWorldId(p.worldId ?? "");
+      setTitle(p.title ?? "Storyboard");
+      setScenes(
+        p.scenes.map((s) => ({
+          id: crypto.randomUUID(),
+          title: s.title,
+          visual: s.visual,
+          narration: s.narration,
+          imageUrl: s.imageUrl,
+          audioUrl: s.audioUrl,
+          videoUrl: s.videoUrl,
+          status: s.imageUrl || s.videoUrl ? "done" : "idle",
+          videoStatus: s.videoUrl ? "done" : undefined,
+        }))
+      );
+      setProjectId(p.id);
+      setExportUrl(null);
+      setError(null);
+    },
+    [producing]
+  );
+
+  const deleteProject = useCallback(
+    async (id: string) => {
+      try {
+        await fetch(`/api/projects/${id}`, { method: "DELETE" });
+      } catch {
+        /* ignore */
+      }
+      if (projectId === id) setProjectId(null);
+      await refreshProjects();
+    },
+    [projectId, refreshProjects]
+  );
 
   const previewVoice = () => {
     const el = previewRef.current;
@@ -287,6 +410,42 @@ export default function DirectorMode() {
         </p>
       </header>
 
+      {projects.length > 0 && (
+        <div className="dir-projects">
+          <span className="section-label">Saved projects</span>
+          <div className="dir-project-chips">
+            {projects.map((p) => (
+              <div
+                key={p.id}
+                className={`dir-project-chip${projectId === p.id ? " active" : ""}`}
+              >
+                <button
+                  type="button"
+                  className="dir-project-load"
+                  onClick={() => loadProject(p)}
+                  disabled={producing}
+                  title={`Load “${p.title}”`}
+                >
+                  {p.title}
+                  <span className="dir-project-count">
+                    {p.scenes.length} scene{p.scenes.length === 1 ? "" : "s"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="dir-project-del"
+                  onClick={() => deleteProject(p.id)}
+                  disabled={producing}
+                  aria-label={`Delete ${p.title}`}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <div className="composer">
         <p className="section-label">Concept</p>
         <textarea
@@ -406,6 +565,19 @@ export default function DirectorMode() {
           <div className="dir-board-head">
             <h2 className="dir-board-title">{title}</h2>
             <div className="dir-board-actions">
+              <button
+                className="btn"
+                onClick={handleSaveProject}
+                disabled={savingProject || producing || scenes.length === 0}
+                title="Save this storyboard to reopen later"
+              >
+                {savingProject && <span className="spinner" />}
+                {savingProject
+                  ? "Saving…"
+                  : projectId
+                    ? "💾 Save changes"
+                    : "💾 Save project"}
+              </button>
               {producedCount > 0 && anyAudio && (
                 <button
                   className="btn"

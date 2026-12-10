@@ -906,6 +906,74 @@ body {
   flex: 0 0 auto;
 }
 
+.dir-projects {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.dir-project-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dir-project-chip {
+  display: inline-flex;
+  align-items: stretch;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--panel-2);
+  transition: border-color 0.12s ease;
+}
+
+.dir-project-chip.active {
+  border-color: var(--accent);
+}
+
+.dir-project-load {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 7px 12px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.dir-project-load:hover {
+  background: var(--panel);
+}
+
+.dir-project-count {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--text-dim);
+}
+
+.dir-project-del {
+  border: none;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+  padding: 0 11px;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.dir-project-del:hover {
+  background: rgba(255, 107, 107, 0.15);
+  color: #ff6b6b;
+}
+
 .dir-export-note {
   margin: -4px 0 14px;
   font-size: 13px;
