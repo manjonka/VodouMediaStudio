@@ -980,6 +980,99 @@ body {
   color: var(--text-dim);
 }
 
+/* Director Projects gallery (Assets view) */
+.dp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.dp-card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--panel-2);
+  cursor: pointer;
+  transition: border-color 0.12s ease, transform 0.12s ease;
+}
+
+.dp-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.dp-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: var(--panel);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.dp-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.dp-thumb-ph {
+  font-size: 34px;
+  opacity: 0.5;
+}
+
+.dp-del {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.12s ease, background 0.12s ease;
+}
+
+.dp-card:hover .dp-del {
+  opacity: 1;
+}
+
+.dp-del:hover {
+  background: rgba(255, 107, 107, 0.9);
+}
+
+.dp-meta {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.dp-title {
+  font-size: 14px;
+}
+
+.dp-sub {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+.dp-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 60px 20px;
+  text-align: center;
+}
+
 .dir-export-note a {
   color: var(--accent);
 }

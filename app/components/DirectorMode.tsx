@@ -33,7 +33,7 @@ async function toDataUrl(url: string): Promise<string> {
 }
 
 /** A saved project as returned by /api/projects (scenes reference media URLs). */
-interface SavedProject {
+export interface SavedProject {
   id: string;
   title: string;
   concept: string;
@@ -49,6 +49,7 @@ interface SavedProject {
     audioUrl?: string;
     videoUrl?: string;
   }[];
+  updatedAt?: number;
 }
 
 const SCENE_COUNTS = [3, 4, 5, 6];
@@ -72,7 +73,13 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * chaining the Image and Audio tools, reusing a chosen Character/World for
  * consistency. The finished scenes play back as a sequence.
  */
-export default function DirectorMode() {
+export default function DirectorMode({
+  openProjectId,
+  onProjectOpened,
+}: {
+  openProjectId?: string | null;
+  onProjectOpened?: () => void;
+} = {}) {
   const { characters } = useCharacters();
   const { worlds } = useWorlds();
   const { addMedia } = useMedia();
@@ -199,6 +206,30 @@ export default function DirectorMode() {
     },
     [projectId, refreshProjects]
   );
+
+  // Open a project requested from elsewhere (the Director Projects gallery).
+  useEffect(() => {
+    if (!openProjectId) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/projects/${openProjectId}`);
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled && data?.project) loadProject(data.project);
+        }
+      } catch {
+        /* ignore */
+      } finally {
+        // Only the live (non-cancelled) run clears the request, so React's dev
+        // double-invoke can't clear it before the real load lands.
+        if (!cancelled) onProjectOpened?.();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [openProjectId, loadProject, onProjectOpened]);
 
   const previewVoice = () => {
     const el = previewRef.current;

@@ -7,6 +7,7 @@ import ImageStudio from "./components/ImageStudio";
 import VideoStudio from "./components/VideoStudio";
 import ComingSoon from "./components/ComingSoon";
 import DirectorMode from "./components/DirectorMode";
+import DirectorProjects from "./components/DirectorProjects";
 import ToolLanding, { type LandingConfig } from "./components/ToolLanding";
 import CreateWorldModal from "./components/CreateWorldModal";
 import ChooseWorldModal from "./components/ChooseWorldModal";
@@ -72,6 +73,8 @@ function worldNameFromPrompt(prompt: string): string {
 
 export default function Home() {
   const [active, setActive] = useState("image");
+  // A project id to auto-open in Director Mode, set from the Projects gallery.
+  const [openProjectId, setOpenProjectId] = useState<string | null>(null);
   const [worldModalOpen, setWorldModalOpen] = useState(false);
   const [chooseWorldOpen, setChooseWorldOpen] = useState(false);
   const [charModalOpen, setCharModalOpen] = useState(false);
@@ -126,7 +129,22 @@ export default function Home() {
   } else if (active === "video") {
     view = <VideoStudio />;
   } else if (active === "director") {
-    view = <DirectorMode />;
+    view = (
+      <DirectorMode
+        openProjectId={openProjectId}
+        onProjectOpened={() => setOpenProjectId(null)}
+      />
+    );
+  } else if (active === "director-projects") {
+    view = (
+      <DirectorProjects
+        onOpen={(id) => {
+          setOpenProjectId(id);
+          setActive("director");
+        }}
+        onNew={() => setActive("director")}
+      />
+    );
   } else if (active === "audio") {
     view = <AudioStudio />;
   } else if (active === "media") {

@@ -158,7 +158,7 @@ export const ASSETS: NavItem[] = [
     key: "director-projects",
     label: "Director Projects",
     blurb: "Your saved Director Mode projects.",
-    available: false,
+    available: true,
     icon: icons.folder,
   },
   {
