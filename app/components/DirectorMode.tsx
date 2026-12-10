@@ -100,6 +100,7 @@ export default function DirectorMode({
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [exportUrl, setExportUrl] = useState<string | null>(null);
+  const [animatingAll, setAnimatingAll] = useState(false);
   const [projects, setProjects] = useState<SavedProject[]>([]);
   const [projectId, setProjectId] = useState<string | null>(null);
   const [savingProject, setSavingProject] = useState(false);
@@ -363,6 +364,20 @@ export default function DirectorMode({
     [producing, addMedia]
   );
 
+  // Animate every not-yet-animated scene in sequence. Clips generate slowly, so
+  // run one at a time (each scene shows its own progress) rather than in a burst.
+  const handleAnimateAll = useCallback(async () => {
+    if (animatingAll || producing) return;
+    const todo = scenes.filter((s) => s.imageUrl && !s.videoUrl);
+    if (todo.length === 0) return;
+    setAnimatingAll(true);
+    setError(null);
+    for (const scene of todo) {
+      await handleAnimate(scene);
+    }
+    setAnimatingAll(false);
+  }, [animatingAll, producing, scenes, handleAnimate]);
+
   // Stitch every produced scene (clip if animated, else still) plus narration
   // into one MP4 on the server, save it to the library, and download it.
   const handleExport = useCallback(async () => {
@@ -430,6 +445,9 @@ export default function DirectorMode({
 
   const producedCount = scenes.filter((s) => s.status === "done").length;
   const anyAudio = scenes.some((s) => s.audioUrl);
+  const animatableCount = scenes.filter((s) => s.imageUrl).length;
+  const animatedCount = scenes.filter((s) => s.videoUrl).length;
+  const canAnimateAll = scenes.some((s) => s.imageUrl && !s.videoUrl);
 
   return (
     <div className="page">
@@ -599,7 +617,12 @@ export default function DirectorMode({
               <button
                 className="btn"
                 onClick={handleSaveProject}
-                disabled={savingProject || producing || scenes.length === 0}
+                disabled={
+                  savingProject ||
+                  producing ||
+                  animatingAll ||
+                  scenes.length === 0
+                }
                 title="Save this storyboard to reopen later"
               >
                 {savingProject && <span className="spinner" />}
@@ -613,7 +636,7 @@ export default function DirectorMode({
                 <button
                   className="btn"
                   onClick={playAll}
-                  disabled={playing || producing}
+                  disabled={playing || producing || animatingAll}
                 >
                   {playing ? "Playing…" : "▶ Play storyboard"}
                 </button>
@@ -621,8 +644,21 @@ export default function DirectorMode({
               {producedCount > 0 && (
                 <button
                   className="btn"
+                  onClick={handleAnimateAll}
+                  disabled={animatingAll || producing || !canAnimateAll}
+                  title="Generate a video clip for every scene (slow)"
+                >
+                  {animatingAll && <span className="spinner" />}
+                  {animatingAll
+                    ? `Animating… (${animatedCount}/${animatableCount})`
+                    : "🎬 Animate all"}
+                </button>
+              )}
+              {producedCount > 0 && (
+                <button
+                  className="btn"
                   onClick={handleExport}
-                  disabled={exporting || producing}
+                  disabled={exporting || producing || animatingAll}
                   title="Stitch every scene and its narration into one MP4"
                 >
                   {exporting && <span className="spinner" />}
@@ -632,7 +668,7 @@ export default function DirectorMode({
               <button
                 className="btn btn-primary"
                 onClick={handleProduce}
-                disabled={producing || directing}
+                disabled={producing || directing || animatingAll}
               >
                 {producing && <span className="spinner" />}
                 {producing
@@ -700,7 +736,11 @@ export default function DirectorMode({
                         <button
                           className="media-link"
                           onClick={() => handleAnimate(s)}
-                          disabled={producing || s.videoStatus === "working"}
+                          disabled={
+                            producing ||
+                            animatingAll ||
+                            s.videoStatus === "working"
+                          }
                           title="Turn this scene's still into a short video clip"
                         >
                           {s.videoStatus === "working"
@@ -713,7 +753,7 @@ export default function DirectorMode({
                       <button
                         className="media-link media-remove"
                         onClick={() => removeScene(s.id)}
-                        disabled={producing}
+                        disabled={producing || animatingAll}
                       >
                         Remove
                       </button>
