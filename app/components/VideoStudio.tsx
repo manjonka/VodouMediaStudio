@@ -3,6 +3,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { useCharacters } from "./CharacterContext";
 import { useMedia } from "./MediaContext";
+import { useBrandKit } from "./useBrandKit";
+import { brandNudge, hasBrand } from "@/lib/brandPrompt";
 
 interface VideoItem {
   id: string;
@@ -45,6 +47,9 @@ export default function VideoStudio() {
   const [aspectRatio, setAspectRatio] = useState<string>("16:9");
   const [resolution, setResolution] = useState<string>("360p");
   const [duration, setDuration] = useState<string>("6s");
+  const [useBrand, setUseBrand] = useState(false);
+  const brand = useBrandKit();
+  const brandAvailable = hasBrand(brand);
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [videos, setVideos] = useState<VideoItem[]>([]);
@@ -79,6 +84,7 @@ export default function VideoStudio() {
           mediaRefs.length > 1 ? "s" : ""
         } as visual guidance for subject and style.`;
       }
+      if (useBrand) finalPrompt += brandNudge(brand);
       const res = await fetch("/api/video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -116,6 +122,8 @@ export default function VideoStudio() {
     addMedia,
     refIds,
     getDataUrl,
+    useBrand,
+    brand,
   ]);
 
   return (
@@ -241,6 +249,20 @@ export default function VideoStudio() {
             Estimated cost ≈ ${estimate} per clip ({resolution}, {duration}).
             Generation can take 1–6 minutes.
           </p>
+
+          {brandAvailable && (
+            <label className="dir-brand-toggle">
+              <input
+                type="checkbox"
+                checked={useBrand}
+                onChange={(e) => setUseBrand(e.target.checked)}
+              />
+              <span>
+                Use brand kit{brand?.name ? ` (${brand.name})` : ""} — applies
+                your palette and voice
+              </span>
+            </label>
+          )}
         </div>
 
         <div className="row">
