@@ -9,6 +9,7 @@ import ComingSoon from "./components/ComingSoon";
 import DirectorMode from "./components/DirectorMode";
 import DirectorProjects from "./components/DirectorProjects";
 import CharacterWorldAssets from "./components/CharacterWorldAssets";
+import BrandKit from "./components/BrandKit";
 import ToolLanding, { type LandingConfig } from "./components/ToolLanding";
 import CreateWorldModal from "./components/CreateWorldModal";
 import ChooseWorldModal from "./components/ChooseWorldModal";
@@ -164,6 +165,8 @@ export default function Home() {
         }}
       />
     );
+  } else if (active === "brand-kit") {
+    view = <BrandKit />;
   } else if (active === "audio") {
     view = <AudioStudio />;
   } else if (active === "media") {

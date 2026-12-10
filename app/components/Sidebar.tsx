@@ -172,7 +172,7 @@ export const ASSETS: NavItem[] = [
     key: "brand-kit",
     label: "Brand kit",
     blurb: "Logos, colors, and fonts for on-brand output.",
-    available: false,
+    available: true,
     icon: icons.palette,
   },
   {
