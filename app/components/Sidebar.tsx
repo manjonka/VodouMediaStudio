@@ -165,7 +165,7 @@ export const ASSETS: NavItem[] = [
     key: "character-world",
     label: "Character & World",
     blurb: "Reusable characters and worlds library.",
-    available: false,
+    available: true,
     icon: icons.world,
   },
   {

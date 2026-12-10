@@ -8,6 +8,7 @@ import VideoStudio from "./components/VideoStudio";
 import ComingSoon from "./components/ComingSoon";
 import DirectorMode from "./components/DirectorMode";
 import DirectorProjects from "./components/DirectorProjects";
+import CharacterWorldAssets from "./components/CharacterWorldAssets";
 import ToolLanding, { type LandingConfig } from "./components/ToolLanding";
 import CreateWorldModal from "./components/CreateWorldModal";
 import ChooseWorldModal from "./components/ChooseWorldModal";
@@ -143,6 +144,24 @@ export default function Home() {
           setActive("director");
         }}
         onNew={() => setActive("director")}
+      />
+    );
+  } else if (active === "character-world") {
+    view = (
+      <CharacterWorldAssets
+        onOpenWorld={(w) => {
+          setWorldTool("home");
+          setWorldResult({ imageUrl: w.imageUrl, prompt: w.prompt ?? w.name });
+          setActive("world");
+        }}
+        onNewCharacter={() => {
+          setActive("character");
+          setCharModalOpen(true);
+        }}
+        onNewWorld={() => {
+          setActive("world");
+          setWorldModalOpen(true);
+        }}
       />
     );
   } else if (active === "audio") {
