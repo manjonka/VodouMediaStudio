@@ -20,7 +20,7 @@ interface MediaContextValue {
   addMedia: (
     dataUrl: string,
     meta: { type: MediaType; prompt: string }
-  ) => Promise<void>;
+  ) => Promise<MediaItem | null>;
   removeMedia: (id: string) => Promise<void>;
   /** Resolve a stored item to a data URL (for sending as an API reference). */
   getDataUrl: (id: string) => Promise<string | null>;
@@ -64,9 +64,11 @@ export function MediaProvider({ children }: { children: ReactNode }) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data?.media) {
         console.warn("[media] could not save", data?.error);
-        return;
+        return null;
       }
-      setMedia((prev) => [data.media as MediaItem, ...prev]);
+      const item = data.media as MediaItem;
+      setMedia((prev) => [item, ...prev]);
+      return item;
     },
     []
   );

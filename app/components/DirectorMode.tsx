@@ -14,8 +14,22 @@ interface Scene {
   narration: string;
   imageUrl?: string;
   audioUrl?: string;
+  videoUrl?: string;
   status: "idle" | "working" | "done" | "error";
+  videoStatus?: "idle" | "working" | "done" | "error";
   error?: string;
+  videoError?: string;
+}
+
+/** Fetch any URL (server media or data URL) and read it as a data URL. */
+async function toDataUrl(url: string): Promise<string> {
+  const blob = await (await fetch(url)).blob();
+  return await new Promise<string>((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(fr.result as string);
+    fr.onerror = () => reject(fr.error ?? new Error("Could not read media."));
+    fr.readAsDataURL(blob);
+  });
 }
 
 const SCENE_COUNTS = [3, 4, 5, 6];
@@ -58,6 +72,8 @@ export default function DirectorMode() {
 
   const [current, setCurrent] = useState(-1);
   const [playing, setPlaying] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportUrl, setExportUrl] = useState<string | null>(null);
   const audioRefs = useRef<(HTMLAudioElement | null)[]>([]);
   const previewRef = useRef<HTMLAudioElement | null>(null);
 
@@ -130,7 +146,13 @@ export default function DirectorMode() {
           resolution: "1K",
           references,
         });
-        void addMedia(img.dataUrl, { type: "image", prompt: `🎬 ${scene.title}` });
+        // Save to the Media library and reference the stable server URL, so the
+        // storyboard stays small enough to persist and to stitch server-side.
+        const imgItem = await addMedia(img.dataUrl, {
+          type: "image",
+          prompt: `🎬 ${scene.title}`,
+        });
+        const imageUrl = imgItem?.url ?? img.dataUrl;
 
         let audioUrl: string | undefined;
         if (scene.narration.trim()) {
@@ -139,14 +161,14 @@ export default function DirectorMode() {
             text: scene.narration,
             voice,
           });
-          audioUrl = au.dataUrl;
-          void addMedia(au.dataUrl, {
+          const auItem = await addMedia(au.dataUrl, {
             type: "audio",
             prompt: `🎬 ${scene.title}`,
           });
+          audioUrl = auItem?.url ?? au.dataUrl;
         }
         updateScene(scene.id, {
-          imageUrl: img.dataUrl,
+          imageUrl,
           audioUrl,
           status: "done",
         });
@@ -156,6 +178,77 @@ export default function DirectorMode() {
     }
     setProducing(false);
   }, [producing, directing, scenes, character, world, voice, addMedia]);
+
+  // Animate one scene's still into a short clip via the Video tool (on demand —
+  // video generation is slow and costed per clip).
+  const handleAnimate = useCallback(
+    async (scene: Scene) => {
+      if (!scene.imageUrl || scene.videoStatus === "working" || producing) return;
+      updateScene(scene.id, { videoStatus: "working", videoError: undefined });
+      try {
+        const imgDataUrl = await toDataUrl(scene.imageUrl);
+        const vid = await postJSON("/api/video", {
+          prompt: scene.visual,
+          aspectRatio: "16:9",
+          resolution: "360p",
+          duration: "4s",
+          references: [imgDataUrl],
+        });
+        const item = await addMedia(vid.dataUrl, {
+          type: "video",
+          prompt: `🎬 ${scene.title}`,
+        });
+        updateScene(scene.id, {
+          videoUrl: item?.url ?? vid.dataUrl,
+          videoStatus: "done",
+        });
+      } catch (e) {
+        updateScene(scene.id, { videoStatus: "error", videoError: msg(e) });
+      }
+    },
+    [producing, addMedia]
+  );
+
+  // Stitch every produced scene (clip if animated, else still) plus narration
+  // into one MP4 on the server, save it to the library, and download it.
+  const handleExport = useCallback(async () => {
+    if (exporting || producing) return;
+    setExporting(true);
+    setError(null);
+    setExportUrl(null);
+    try {
+      const payload = {
+        title,
+        scenes: scenes
+          .filter((s) => s.imageUrl || s.videoUrl)
+          .map((s) => ({
+            imageUrl: s.imageUrl,
+            videoUrl: s.videoUrl,
+            audioUrl: s.audioUrl,
+          })),
+      };
+      if (payload.scenes.length === 0) {
+        throw new Error("Generate the storyboard first.");
+      }
+      const data = await postJSON("/api/stitch", payload);
+      const item = await addMedia(data.dataUrl, {
+        type: "video",
+        prompt: `🎬 ${title || "Storyboard"} — full cut`,
+      });
+      const href = item?.url ?? data.dataUrl;
+      setExportUrl(href);
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = `${(title || "storyboard").replace(/[^a-z0-9]+/gi, "-")}.mp4`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    } catch (e) {
+      setError(msg(e));
+    } finally {
+      setExporting(false);
+    }
+  }, [exporting, producing, title, scenes, addMedia]);
 
   const playAll = useCallback(async () => {
     if (playing || producing) return;
@@ -322,6 +415,17 @@ export default function DirectorMode() {
                   {playing ? "Playing…" : "▶ Play storyboard"}
                 </button>
               )}
+              {producedCount > 0 && (
+                <button
+                  className="btn"
+                  onClick={handleExport}
+                  disabled={exporting || producing}
+                  title="Stitch every scene and its narration into one MP4"
+                >
+                  {exporting && <span className="spinner" />}
+                  {exporting ? "Exporting…" : "⬇ Export MP4"}
+                </button>
+              )}
               <button
                 className="btn btn-primary"
                 onClick={handleProduce}
@@ -337,6 +441,15 @@ export default function DirectorMode() {
             </div>
           </div>
 
+          {exportUrl && (
+            <p className="dir-export-note">
+              ✓ Full cut saved to your Media library.{" "}
+              <a href={exportUrl} target="_blank" rel="noreferrer">
+                Open the MP4
+              </a>
+            </p>
+          )}
+
           <div className="dir-scenes">
             {scenes.map((s, i) => (
               <div
@@ -344,7 +457,14 @@ export default function DirectorMode() {
                 className={`dir-scene${current === i ? " playing" : ""}`}
               >
                 <div className="dir-scene-media">
-                  {s.imageUrl ? (
+                  {s.videoUrl ? (
+                    // eslint-disable-next-line jsx-a11y/media-has-caption
+                    <video
+                      src={s.videoUrl}
+                      controls
+                      className="dir-scene-img"
+                    />
+                  ) : s.imageUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={s.imageUrl} alt={s.title} className="dir-scene-img" />
                   ) : (
@@ -359,18 +479,42 @@ export default function DirectorMode() {
                     </div>
                   )}
                   <span className="dir-scene-badge">{i + 1}</span>
+                  {s.videoStatus === "working" && (
+                    <span className="dir-scene-vstatus">Animating…</span>
+                  )}
+                  {s.videoStatus === "error" && (
+                    <span className="dir-scene-vstatus err">
+                      {s.videoError || "Animate failed"}
+                    </span>
+                  )}
                 </div>
 
                 <div className="dir-scene-body">
                   <div className="dir-scene-row">
                     <strong className="dir-scene-name">{s.title}</strong>
-                    <button
-                      className="media-link media-remove"
-                      onClick={() => removeScene(s.id)}
-                      disabled={producing}
-                    >
-                      Remove
-                    </button>
+                    <div className="dir-scene-actions">
+                      {s.imageUrl && (
+                        <button
+                          className="media-link"
+                          onClick={() => handleAnimate(s)}
+                          disabled={producing || s.videoStatus === "working"}
+                          title="Turn this scene's still into a short video clip"
+                        >
+                          {s.videoStatus === "working"
+                            ? "Animating…"
+                            : s.videoUrl
+                              ? "Re-animate"
+                              : "Animate"}
+                        </button>
+                      )}
+                      <button
+                        className="media-link media-remove"
+                        onClick={() => removeScene(s.id)}
+                        disabled={producing}
+                      >
+                        Remove
+                      </button>
+                    </div>
                   </div>
 
                   <span className="section-label">Visual</span>
