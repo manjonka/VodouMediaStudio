@@ -39,13 +39,13 @@ export default function MediaGallery() {
     [media, filter]
   );
 
-  // The image currently open full-size (only images are click-to-open).
+  // The media item currently open full-size (any type).
   const openItem = useMemo(
-    () => media.find((m) => m.id === openId && m.type === "image") ?? null,
+    () => media.find((m) => m.id === openId) ?? null,
     [media, openId]
   );
 
-  const openImage = (id: string) => {
+  const openMedia = (id: string) => {
     setOpenId(id);
     setSaveError(null);
     setEditInstruction("");
@@ -135,7 +135,7 @@ export default function MediaGallery() {
                   <button
                     type="button"
                     className="media-open"
-                    onClick={() => openImage(m.id)}
+                    onClick={() => openMedia(m.id)}
                     title="Click to view full size"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -178,21 +178,29 @@ export default function MediaGallery() {
                       ))}
                       <button
                         className="media-link"
-                        onClick={() => openImage(m.id)}
+                        onClick={() => openMedia(m.id)}
                       >
                         Edit
                       </button>
                     </>
                   ) : (
-                    <a
-                      className="media-link"
-                      href={m.url}
-                      download={`vodou-${m.id.slice(0, 8)}.${extFor(
-                        m.mimeType
-                      )}`}
-                    >
-                      Download
-                    </a>
+                    <>
+                      <button
+                        className="media-link"
+                        onClick={() => openMedia(m.id)}
+                      >
+                        Open
+                      </button>
+                      <a
+                        className="media-link"
+                        href={m.url}
+                        download={`vodou-${m.id.slice(0, 8)}.${extFor(
+                          m.mimeType
+                        )}`}
+                      >
+                        Download
+                      </a>
+                    </>
                   )}
                   <button
                     className="media-link media-remove"
@@ -222,40 +230,61 @@ export default function MediaGallery() {
             >
               ×
             </button>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={openItem.url}
-              alt={openItem.prompt}
-              className="media-lightbox-img"
-            />
+            {openItem.type === "image" && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={openItem.url}
+                alt={openItem.prompt}
+                className="media-lightbox-img"
+              />
+            )}
+            {openItem.type === "video" && (
+              // eslint-disable-next-line jsx-a11y/media-has-caption
+              <video
+                src={openItem.url}
+                controls
+                autoPlay
+                className="media-lightbox-video"
+              />
+            )}
+            {openItem.type === "audio" && (
+              <div className="media-lightbox-audio">
+                <span className="media-lightbox-audio-icon" aria-hidden>
+                  ♪
+                </span>
+                {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+                <audio src={openItem.url} controls autoPlay />
+              </div>
+            )}
             <div className="media-lightbox-bar">
               <span className="media-lightbox-caption" title={openItem.prompt}>
                 {openItem.prompt || "Untitled"}
               </span>
               <div className="media-actions">
-                <span className="media-saveas-label">Save as</span>
-                {SAVE_FORMATS.map((fmt) => (
-                  <button
-                    key={fmt}
+                {openItem.type === "image" ? (
+                  <>
+                    <span className="media-saveas-label">Save as</span>
+                    {SAVE_FORMATS.map((fmt) => (
+                      <button
+                        key={fmt}
+                        className="media-link"
+                        onClick={() => saveAs(openItem, fmt)}
+                      >
+                        {fmt === "jpeg" ? "JPG" : fmt.toUpperCase()}
+                      </button>
+                    ))}
+                  </>
+                ) : (
+                  <a
                     className="media-link"
-                    onClick={async () => {
-                      setSaveError(null);
-                      try {
-                        await downloadImageAs(
-                          openItem.url,
-                          `vodou-${openItem.id.slice(0, 8)}`,
-                          fmt
-                        );
-                      } catch (e) {
-                        setSaveError(
-                          e instanceof Error ? e.message : String(e)
-                        );
-                      }
-                    }}
+                    href={openItem.url}
+                    download={`vodou-${openItem.id.slice(0, 8)}.${extFor(
+                      openItem.mimeType
+                    )}`}
                   >
-                    {fmt === "jpeg" ? "JPG" : fmt.toUpperCase()}
-                  </button>
-                ))}
+                    Download
+                  </a>
+                )}
                 <button
                   className="media-link media-remove"
                   onClick={() => {
@@ -268,28 +297,32 @@ export default function MediaGallery() {
               </div>
             </div>
             {saveError && <div className="media-save-error">{saveError}</div>}
-            <div className="media-edit">
-              <span className="media-saveas-label">Edit with an instruction</span>
-              <textarea
-                className="media-edit-input"
-                placeholder="e.g. make it nighttime, add soft rain, warmer tones"
-                value={editInstruction}
-                onChange={(e) => setEditInstruction(e.target.value)}
-                onKeyDown={(e) => {
-                  if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
-                    handleEdit();
-                  }
-                }}
-              />
-              <button
-                className="btn btn-primary"
-                onClick={handleEdit}
-                disabled={editing || !editInstruction.trim()}
-              >
-                {editing && <span className="spinner" />}
-                {editing ? "Applying…" : "Apply edit"}
-              </button>
-            </div>
+            {openItem.type === "image" && (
+              <div className="media-edit">
+                <span className="media-saveas-label">
+                  Edit with an instruction
+                </span>
+                <textarea
+                  className="media-edit-input"
+                  placeholder="e.g. make it nighttime, add soft rain, warmer tones"
+                  value={editInstruction}
+                  onChange={(e) => setEditInstruction(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+                      handleEdit();
+                    }
+                  }}
+                />
+                <button
+                  className="btn btn-primary"
+                  onClick={handleEdit}
+                  disabled={editing || !editInstruction.trim()}
+                >
+                  {editing && <span className="spinner" />}
+                  {editing ? "Applying…" : "Apply edit"}
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
