@@ -87,6 +87,13 @@ export default function ImageStudio() {
     [media]
   );
 
+  // A reference image opened full-size for preview (separate from selecting it).
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  const previewItem = useMemo(
+    () => mediaImages.find((m) => m.id === previewId) ?? null,
+    [mediaImages, previewId]
+  );
+
   const toggleRef = useCallback((id: string) => {
     setRefIds((prev) => {
       const next = new Set(prev);
@@ -330,18 +337,33 @@ export default function ImageStudio() {
               <p className="section-label">Reference images (from Media)</p>
               <div className="ref-grid">
                 {mediaImages.map((m) => (
-                  <button
+                  <div
                     key={m.id}
-                    type="button"
                     className={`ref-thumb${refIds.has(m.id) ? " selected" : ""}`}
-                    onClick={() => toggleRef(m.id)}
-                    aria-pressed={refIds.has(m.id)}
-                    title={m.prompt}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={m.url} alt={m.prompt} />
-                    {refIds.has(m.id) && <span className="ref-check">✓</span>}
-                  </button>
+                    <button
+                      type="button"
+                      className="ref-select"
+                      onClick={() => toggleRef(m.id)}
+                      aria-pressed={refIds.has(m.id)}
+                      title={m.prompt}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={m.url} alt={m.prompt} />
+                      {refIds.has(m.id) && (
+                        <span className="ref-check">✓</span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="ref-expand"
+                      onClick={() => setPreviewId(m.id)}
+                      title="View full size"
+                      aria-label="View full size"
+                    >
+                      ⤢
+                    </button>
+                  </div>
                 ))}
               </div>
               <p className="hint">
@@ -487,6 +509,46 @@ export default function ImageStudio() {
                     WEBP
                   </button>
                 </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {previewItem && (
+        <div
+          className="backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewId(null);
+          }}
+        >
+          <div className="media-lightbox">
+            <button
+              className="close"
+              onClick={() => setPreviewId(null)}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewItem.url}
+              alt={previewItem.prompt}
+              className="media-lightbox-img"
+            />
+            <div className="media-lightbox-bar">
+              <span className="media-lightbox-caption" title={previewItem.prompt}>
+                {previewItem.prompt || "Untitled"}
+              </span>
+              <div className="media-actions">
+                <button
+                  className="media-link"
+                  onClick={() => toggleRef(previewItem.id)}
+                >
+                  {refIds.has(previewItem.id)
+                    ? "Deselect reference"
+                    : "Use as reference"}
+                </button>
               </div>
             </div>
           </div>

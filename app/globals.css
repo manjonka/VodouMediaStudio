@@ -731,11 +731,24 @@ body {
   border-color: var(--accent);
 }
 
+.ref-select {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+
 .ref-thumb img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   display: block;
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .ref-check {
@@ -752,6 +765,34 @@ body {
   color: #fff;
   background: var(--accent);
   border-radius: 50%;
+  pointer-events: none;
+}
+
+/* Corner button to preview a reference image full size, without selecting it. */
+.ref-expand {
+  position: absolute;
+  bottom: 3px;
+  right: 3px;
+  width: 18px;
+  height: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 11px;
+  line-height: 1;
+  cursor: zoom-in;
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+
+.ref-thumb:hover .ref-expand,
+.ref-expand:focus-visible {
+  opacity: 1;
 }
 
 /* Director Mode storyboard */
