@@ -1774,11 +1774,13 @@ body {
   margin: 0 0 16px;
 }
 
-/* Create World: home area (result/empty + saved worlds library) */
+/* Create World: home area (result/empty + saved worlds library).
+   Flushed left (not centered) to match the other tools; the 360° viewer
+   and saved-worlds library stay full width below. */
 .world-home {
   padding: 40px;
-  max-width: 1100px;
-  margin: 0 auto;
+  max-width: 1340px;
+  margin: 0;
 }
 
 .world-empty {
