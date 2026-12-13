@@ -216,7 +216,7 @@ export default function ImageStudio() {
   );
 
   return (
-    <div className="page">
+    <div className="page image-studio">
       <header className="header">
         <h1 className="title">Image</h1>
         <p className="subtitle">
@@ -234,6 +234,19 @@ export default function ImageStudio() {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") handleGenerate();
           }}
         />
+
+        <div className="row">
+          <span className="hint">Tip: press ⌘/Ctrl + Enter to generate.</span>
+          <button
+            className="btn btn-primary"
+            onClick={handleGenerate}
+            disabled={generating || !prompt.trim()}
+          >
+            {generating && <span className="spinner" />}
+            {generating ? "Generating…" : "Generate image"}
+          </button>
+        </div>
+
         <div className="output">
           <p className="section-label">Aspect ratio</p>
           <div className="ratio-grid">
@@ -359,17 +372,6 @@ export default function ImageStudio() {
           )}
         </div>
 
-        <div className="row">
-          <span className="hint">Tip: press ⌘/Ctrl + Enter to generate.</span>
-          <button
-            className="btn btn-primary"
-            onClick={handleGenerate}
-            disabled={generating || !prompt.trim()}
-          >
-            {generating && <span className="spinner" />}
-            {generating ? "Generating…" : "Generate image"}
-          </button>
-        </div>
       </div>
 
       {error && <div className="error">{error}</div>}

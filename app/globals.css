@@ -31,6 +31,50 @@ body {
   padding: 32px 20px 64px;
 }
 
+/* Image tool: flush the page left and put the results grid in a right-hand
+   column, so generations are visible beside the controls instead of below. */
+.image-studio {
+  max-width: 1540px;
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  grid-template-areas:
+    "header   results"
+    "composer results"
+    "error    results";
+  align-items: start;
+  column-gap: 28px;
+}
+
+.image-studio > .header {
+  grid-area: header;
+}
+
+.image-studio > .composer {
+  grid-area: composer;
+}
+
+.image-studio > .error {
+  grid-area: error;
+}
+
+.image-studio > .grid,
+.image-studio > .empty {
+  grid-area: results;
+  margin-top: 0;
+}
+
+@media (max-width: 860px) {
+  .image-studio {
+    display: block;
+    max-width: 760px;
+  }
+
+  .image-studio > .grid {
+    margin-top: 28px;
+  }
+}
+
 .header {
   display: flex;
   flex-direction: column;
