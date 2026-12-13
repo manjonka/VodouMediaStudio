@@ -783,6 +783,9 @@ export default function DirectorMode({
                           }
                           title="Turn this scene's still into a short video clip"
                         >
+                          {s.videoStatus === "working" && (
+                            <span className="spinner" />
+                          )}
                           {s.videoStatus === "working"
                             ? "Animating…"
                             : s.videoUrl
