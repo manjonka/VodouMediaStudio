@@ -140,7 +140,7 @@ export default function VideoStudio() {
   ]);
 
   return (
-    <div className="page">
+    <div className="page video-studio">
       <header className="header">
         <h1 className="title">Video</h1>
         <p className="subtitle">
@@ -155,6 +155,18 @@ export default function VideoStudio() {
           value={prompt}
           onChange={(e) => setPrompt(e.target.value)}
         />
+
+        <div className="row">
+          <span className="hint">Clips include generated audio.</span>
+          <button
+            className="btn btn-primary"
+            onClick={handleGenerate}
+            disabled={generating || !prompt.trim()}
+          >
+            {generating && <span className="spinner" />}
+            {generating ? "Generating video…" : "Generate video"}
+          </button>
+        </div>
 
         <div className="output">
           <p className="section-label">Aspect ratio</p>
@@ -276,18 +288,6 @@ export default function VideoStudio() {
               </span>
             </label>
           )}
-        </div>
-
-        <div className="row">
-          <span className="hint">Clips include generated audio.</span>
-          <button
-            className="btn btn-primary"
-            onClick={handleGenerate}
-            disabled={generating || !prompt.trim()}
-          >
-            {generating && <span className="spinner" />}
-            {generating ? "Generating video…" : "Generate video"}
-          </button>
         </div>
       </div>
 
