@@ -3,6 +3,9 @@
 import { useMemo, useState } from "react";
 import { useMedia } from "./MediaContext";
 import type { MediaType } from "@/lib/mediaTypes";
+import { downloadImageAs, type SaveFormat } from "@/lib/saveImage";
+
+const SAVE_FORMATS: SaveFormat[] = ["png", "jpeg", "webp"];
 
 type Filter = "all" | MediaType;
 
@@ -27,6 +30,7 @@ export default function MediaGallery() {
   const { media, removeMedia } = useMedia();
   const [filter, setFilter] = useState<Filter>("all");
   const [openId, setOpenId] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const shown = useMemo(
     () => (filter === "all" ? media : media.filter((m) => m.type === filter)),
@@ -76,7 +80,10 @@ export default function MediaGallery() {
                   <button
                     type="button"
                     className="media-open"
-                    onClick={() => setOpenId(m.id)}
+                    onClick={() => {
+                      setOpenId(m.id);
+                      setSaveError(null);
+                    }}
                     title="Click to view full size"
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -151,15 +158,29 @@ export default function MediaGallery() {
                 {openItem.prompt || "Untitled"}
               </span>
               <div className="media-actions">
-                <a
-                  className="media-link"
-                  href={openItem.url}
-                  download={`vodou-${openItem.id.slice(0, 8)}.${extFor(
-                    openItem.mimeType
-                  )}`}
-                >
-                  Download
-                </a>
+                <span className="media-saveas-label">Save as</span>
+                {SAVE_FORMATS.map((fmt) => (
+                  <button
+                    key={fmt}
+                    className="media-link"
+                    onClick={async () => {
+                      setSaveError(null);
+                      try {
+                        await downloadImageAs(
+                          openItem.url,
+                          `vodou-${openItem.id.slice(0, 8)}`,
+                          fmt
+                        );
+                      } catch (e) {
+                        setSaveError(
+                          e instanceof Error ? e.message : String(e)
+                        );
+                      }
+                    }}
+                  >
+                    {fmt === "jpeg" ? "JPG" : fmt.toUpperCase()}
+                  </button>
+                ))}
                 <button
                   className="media-link media-remove"
                   onClick={() => {
@@ -171,6 +192,7 @@ export default function MediaGallery() {
                 </button>
               </div>
             </div>
+            {saveError && <div className="media-save-error">{saveError}</div>}
           </div>
         </div>
       )}

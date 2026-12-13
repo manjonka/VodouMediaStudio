@@ -1536,7 +1536,14 @@ body {
 
 .media-actions {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 14px;
+}
+
+.media-saveas-label {
+  font-size: 12px;
+  color: var(--text-dim);
 }
 
 .media-link {
@@ -1556,6 +1563,12 @@ body {
 
 .media-remove:hover {
   color: #ff6b6b;
+}
+
+.media-save-error {
+  padding: 0 18px 14px;
+  color: #ff6b6b;
+  font-size: 13px;
 }
 
 /* World main-area workspace placeholder */
