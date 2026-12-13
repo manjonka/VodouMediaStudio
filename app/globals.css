@@ -1571,6 +1571,37 @@ body {
   font-size: 13px;
 }
 
+.media-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 18px 18px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+
+.media-edit-input {
+  width: 100%;
+  min-height: 60px;
+  resize: vertical;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.media-edit-input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.media-edit .btn {
+  align-self: flex-start;
+}
+
 /* World main-area workspace placeholder */
 .world-workspace {
   display: flex;
