@@ -2,6 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useCharacters } from "./CharacterContext";
+import { useBrandKit } from "./useBrandKit";
+import { brandNudge, hasBrand } from "@/lib/brandPrompt";
 import { downscaleDataUrl } from "@/lib/downscale";
 
 type Mode = "menu" | "describe" | "image" | "build";
@@ -79,7 +81,10 @@ export default function CreateCharacterModal({
   onClose: () => void;
 }) {
   const { addCharacter } = useCharacters();
+  const brand = useBrandKit();
+  const brandAvailable = hasBrand(brand);
   const [mode, setMode] = useState<Mode>("menu");
+  const [useBrand, setUseBrand] = useState(false);
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [uploadUrl, setUploadUrl] = useState<string | null>(null);
@@ -105,10 +110,15 @@ export default function CreateCharacterModal({
     setBusy(true);
     setError(null);
     try {
+      const finalPrompt = useBrand ? prompt + brandNudge(brand) : prompt;
       const res = await fetch("/api/generate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt, aspectRatio: "2:3", resolution: "1K" }),
+        body: JSON.stringify({
+          prompt: finalPrompt,
+          aspectRatio: "2:3",
+          resolution: "1K",
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -240,6 +250,19 @@ export default function CreateCharacterModal({
                 onChange={(e) => setDescription(e.target.value)}
               />
             </label>
+            {brandAvailable && (
+              <label className="dir-brand-toggle">
+                <input
+                  type="checkbox"
+                  checked={useBrand}
+                  onChange={(e) => setUseBrand(e.target.checked)}
+                />
+                <span>
+                  Use brand kit{brand?.name ? ` (${brand.name})` : ""} — applies
+                  your palette and voice
+                </span>
+              </label>
+            )}
             {error && <div className="error">{error}</div>}
             <div className="char-actions">
               <button
@@ -359,6 +382,19 @@ export default function CreateCharacterModal({
               />
             </label>
 
+            {brandAvailable && (
+              <label className="dir-brand-toggle">
+                <input
+                  type="checkbox"
+                  checked={useBrand}
+                  onChange={(e) => setUseBrand(e.target.checked)}
+                />
+                <span>
+                  Use brand kit{brand?.name ? ` (${brand.name})` : ""} — applies
+                  your palette and voice
+                </span>
+              </label>
+            )}
             {error && <div className="error">{error}</div>}
             <div className="char-actions">
               <button
