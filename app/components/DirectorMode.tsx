@@ -5,7 +5,12 @@ import { useCharacters } from "./CharacterContext";
 import { useWorlds } from "./WorldContext";
 import { useMedia } from "./MediaContext";
 import { useBrandKit } from "./useBrandKit";
-import { brandNudge, hasBrand } from "@/lib/brandPrompt";
+import {
+  brandNudge,
+  hasBrand,
+  brandLogoRefs,
+  BRAND_LOGO_HINT,
+} from "@/lib/brandPrompt";
 import { VOICES, voiceLabel } from "@/lib/voices";
 
 /** A storyboard scene plus the media produced for it. */
@@ -87,6 +92,7 @@ export default function DirectorMode({
   const { addMedia } = useMedia();
   const brand = useBrandKit();
   const brandAvailable = hasBrand(brand);
+  const brandHasLogo = (brand?.logos.length ?? 0) > 0;
 
   const [concept, setConcept] = useState("");
   const [useBrand, setUseBrand] = useState(false);
@@ -291,6 +297,9 @@ export default function DirectorMode({
       ? "\n\nSet this shot within the provided environment image."
       : "";
     const brandBit = useBrand ? brandNudge(brand) : "";
+    // Resolve the brand logo once for the whole run, not per scene.
+    const brandLogos = useBrand ? await brandLogoRefs(brand) : [];
+    const brandLogoBit = brandLogos.length > 0 ? BRAND_LOGO_HINT : "";
 
     // Snapshot the ids so edits mid-run don't shift the loop.
     const list = scenes;
@@ -300,9 +309,10 @@ export default function DirectorMode({
         const references: string[] = [];
         if (character) references.push(character.dataUrl);
         if (world) references.push(world.imageUrl);
+        if (brandLogos.length > 0) references.push(...brandLogos);
 
         const img = await postJSON("/api/generate", {
-          prompt: scene.visual + charNudge + worldNudge + brandBit,
+          prompt: scene.visual + charNudge + worldNudge + brandBit + brandLogoBit,
           aspectRatio: "16:9",
           resolution: "1K",
           references,
@@ -609,7 +619,7 @@ export default function DirectorMode({
             />
             <span>
               Use brand kit{brand?.name ? ` (${brand.name})` : ""} — applies your
-              palette and voice to every scene
+              palette, voice{brandHasLogo ? ", and logo" : ""} to every scene
             </span>
           </label>
         )}

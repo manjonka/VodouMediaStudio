@@ -21,6 +21,41 @@ export function hasBrand(kit: BrandKitLite | null | undefined): boolean {
   );
 }
 
+/** A prompt line clarifying that an attached reference is the brand logo. */
+export const BRAND_LOGO_HINT =
+  "\n\nOne attached reference image is the brand logo — treat it as a branding " +
+  "and style cue (colors, mark, feel), not as the main subject of the shot.";
+
+/**
+ * Resolve the brand's logo image(s) to data URLs for use as generation
+ * references. Logos are stored as relative /api/media/<id> URLs, which the
+ * generation APIs can't fetch server-side, so we read them in the browser.
+ * Defaults to just the first (primary) logo to avoid crowding out the other
+ * references (character, world) against the small MAX_REFERENCES budget.
+ */
+export async function brandLogoRefs(
+  kit: BrandKitLite | null | undefined,
+  max = 1
+): Promise<string[]> {
+  if (!kit || kit.logos.length === 0) return [];
+  const out: string[] = [];
+  for (const url of kit.logos.slice(0, max)) {
+    try {
+      const blob = await (await fetch(url)).blob();
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const fr = new FileReader();
+        fr.onload = () => resolve(fr.result as string);
+        fr.onerror = () => reject(fr.error ?? new Error("logo read failed"));
+        fr.readAsDataURL(blob);
+      });
+      out.push(dataUrl);
+    } catch {
+      /* skip a logo that can't be read */
+    }
+  }
+  return out;
+}
+
 /**
  * A prompt suffix that steers generation on-brand. Empty when the kit carries
  * nothing usable, so callers can append it unconditionally.

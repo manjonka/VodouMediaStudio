@@ -4,7 +4,12 @@ import { useCallback, useMemo, useState } from "react";
 import { useCharacters } from "./CharacterContext";
 import { useMedia } from "./MediaContext";
 import { useBrandKit } from "./useBrandKit";
-import { brandNudge, hasBrand } from "@/lib/brandPrompt";
+import {
+  brandNudge,
+  hasBrand,
+  brandLogoRefs,
+  BRAND_LOGO_HINT,
+} from "@/lib/brandPrompt";
 
 interface VideoItem {
   id: string;
@@ -50,6 +55,7 @@ export default function VideoStudio() {
   const [useBrand, setUseBrand] = useState(false);
   const brand = useBrandKit();
   const brandAvailable = hasBrand(brand);
+  const brandHasLogo = (brand?.logos.length ?? 0) > 0;
   const [generating, setGenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [videos, setVideos] = useState<VideoItem[]>([]);
@@ -84,7 +90,14 @@ export default function VideoStudio() {
           mediaRefs.length > 1 ? "s" : ""
         } as visual guidance for subject and style.`;
       }
-      if (useBrand) finalPrompt += brandNudge(brand);
+      if (useBrand) {
+        finalPrompt += brandNudge(brand);
+        const logoRefs = await brandLogoRefs(brand);
+        if (logoRefs.length > 0) {
+          references.push(...logoRefs);
+          finalPrompt += BRAND_LOGO_HINT;
+        }
+      }
       const res = await fetch("/api/video", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -259,7 +272,7 @@ export default function VideoStudio() {
               />
               <span>
                 Use brand kit{brand?.name ? ` (${brand.name})` : ""} — applies
-                your palette and voice
+                your palette, voice{brandHasLogo ? ", and logo" : ""}
               </span>
             </label>
           )}

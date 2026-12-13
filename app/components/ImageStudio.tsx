@@ -4,7 +4,12 @@ import { useCallback, useMemo, useState } from "react";
 import { useCharacters } from "./CharacterContext";
 import { useMedia } from "./MediaContext";
 import { useBrandKit } from "./useBrandKit";
-import { brandNudge, hasBrand } from "@/lib/brandPrompt";
+import {
+  brandNudge,
+  hasBrand,
+  brandLogoRefs,
+  BRAND_LOGO_HINT,
+} from "@/lib/brandPrompt";
 
 interface StudioItem {
   id: string;
@@ -69,6 +74,7 @@ export default function ImageStudio() {
   const [useBrand, setUseBrand] = useState(false);
   const brand = useBrandKit();
   const brandAvailable = hasBrand(brand);
+  const brandHasLogo = (brand?.logos.length ?? 0) > 0;
 
   const selected = useMemo(
     () => items.find((it) => it.id === selectedId) ?? null,
@@ -117,7 +123,14 @@ export default function ImageStudio() {
           mediaRefs.length > 1 ? "s" : ""
         } as visual guidance for subject and style.`;
       }
-      if (useBrand) finalPrompt += brandNudge(brand);
+      if (useBrand) {
+        finalPrompt += brandNudge(brand);
+        const logoRefs = await brandLogoRefs(brand);
+        if (logoRefs.length > 0) {
+          references.push(...logoRefs);
+          finalPrompt += BRAND_LOGO_HINT;
+        }
+      }
       const data = await postJSON("/api/generate", {
         prompt: finalPrompt,
         aspectRatio,
@@ -349,7 +362,7 @@ export default function ImageStudio() {
               />
               <span>
                 Use brand kit{brand?.name ? ` (${brand.name})` : ""} — applies
-                your palette and voice
+                your palette, voice{brandHasLogo ? ", and logo" : ""}
               </span>
             </label>
           )}
