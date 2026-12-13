@@ -167,6 +167,11 @@ body {
   height: 100%;
   object-fit: cover;
   display: block;
+  /* Let every click reach the button: without this the native image drag
+     swallows clicks that move even a pixel, so the lightbox never opens. */
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
 }
 
 .thumb:hover {
@@ -187,6 +192,7 @@ body {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+  pointer-events: none;
 }
 
 /* Output controls */
