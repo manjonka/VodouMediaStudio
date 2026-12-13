@@ -1423,6 +1423,60 @@ body {
   background: rgba(220, 120, 60, 0.85);
 }
 
+/* Click an image tile to open it full size. */
+.media-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.media-open .media-img {
+  /* Clicks reach the button; no native image drag can swallow them. */
+  pointer-events: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+
+.media-lightbox {
+  position: relative;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  width: min(900px, 100%);
+  max-height: 90vh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.media-lightbox-img {
+  width: 100%;
+  max-height: 72vh;
+  object-fit: contain;
+  background: #000;
+  border-radius: 18px 18px 0 0;
+  display: block;
+}
+
+.media-lightbox-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+}
+
+.media-lightbox-caption {
+  color: var(--text-dim);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .media-meta {
   padding: 10px 12px;
   display: flex;

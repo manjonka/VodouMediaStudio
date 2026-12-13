@@ -26,10 +26,17 @@ function extFor(mime: string): string {
 export default function MediaGallery() {
   const { media, removeMedia } = useMedia();
   const [filter, setFilter] = useState<Filter>("all");
+  const [openId, setOpenId] = useState<string | null>(null);
 
   const shown = useMemo(
     () => (filter === "all" ? media : media.filter((m) => m.type === filter)),
     [media, filter]
+  );
+
+  // The image currently open full-size (only images are click-to-open).
+  const openItem = useMemo(
+    () => media.find((m) => m.id === openId && m.type === "image") ?? null,
+    [media, openId]
   );
 
   return (
@@ -66,8 +73,15 @@ export default function MediaGallery() {
             <div key={m.id} className="media-tile">
               <div className="media-preview">
                 {m.type === "image" && (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={m.url} alt={m.prompt} className="media-img" />
+                  <button
+                    type="button"
+                    className="media-open"
+                    onClick={() => setOpenId(m.id)}
+                    title="Click to view full size"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={m.url} alt={m.prompt} className="media-img" />
+                  </button>
                 )}
                 {m.type === "video" && (
                   // eslint-disable-next-line jsx-a11y/media-has-caption
@@ -108,6 +122,56 @@ export default function MediaGallery() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {openItem && (
+        <div
+          className="backdrop"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setOpenId(null);
+          }}
+        >
+          <div className="media-lightbox">
+            <button
+              className="close"
+              onClick={() => setOpenId(null)}
+              aria-label="Close"
+            >
+              ×
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={openItem.url}
+              alt={openItem.prompt}
+              className="media-lightbox-img"
+            />
+            <div className="media-lightbox-bar">
+              <span className="media-lightbox-caption" title={openItem.prompt}>
+                {openItem.prompt || "Untitled"}
+              </span>
+              <div className="media-actions">
+                <a
+                  className="media-link"
+                  href={openItem.url}
+                  download={`vodou-${openItem.id.slice(0, 8)}.${extFor(
+                    openItem.mimeType
+                  )}`}
+                >
+                  Download
+                </a>
+                <button
+                  className="media-link media-remove"
+                  onClick={() => {
+                    removeMedia(openItem.id);
+                    setOpenId(null);
+                  }}
+                >
+                  Remove
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>
