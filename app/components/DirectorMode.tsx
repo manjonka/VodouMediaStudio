@@ -476,7 +476,7 @@ export default function DirectorMode({
   const canAnimateAll = scenes.some((s) => s.imageUrl && !s.videoUrl);
 
   return (
-    <div className="page">
+    <div className="page director-studio">
       <header className="header">
         <h1 className="title">Director Mode</h1>
         <p className="subtitle">
@@ -528,6 +528,28 @@ export default function DirectorMode({
           value={concept}
           onChange={(e) => setConcept(e.target.value)}
         />
+
+        <div className="row">
+          <span className="hint">
+            {character || world
+              ? `Scenes will feature ${[character?.name, world?.name]
+                  .filter(Boolean)
+                  .join(" + ")}.`
+              : "Pick a character or world to keep scenes consistent (optional)."}
+          </span>
+          <button
+            className="btn btn-primary"
+            onClick={handleDirect}
+            disabled={directing || producing || !concept.trim()}
+          >
+            {directing && <span className="spinner" />}
+            {directing
+              ? "Directing…"
+              : scenes.length > 0
+                ? "Re-plan storyboard"
+                : "Direct"}
+          </button>
+        </div>
 
         <div className="dir-controls">
           <label className="audio-field">
@@ -623,28 +645,6 @@ export default function DirectorMode({
             </span>
           </label>
         )}
-
-        <div className="row">
-          <span className="hint">
-            {character || world
-              ? `Scenes will feature ${[character?.name, world?.name]
-                  .filter(Boolean)
-                  .join(" + ")}.`
-              : "Pick a character or world to keep scenes consistent (optional)."}
-          </span>
-          <button
-            className="btn btn-primary"
-            onClick={handleDirect}
-            disabled={directing || producing || !concept.trim()}
-          >
-            {directing && <span className="spinner" />}
-            {directing
-              ? "Directing…"
-              : scenes.length > 0
-                ? "Re-plan storyboard"
-                : "Direct"}
-          </button>
-        </div>
       </div>
 
       {error && <div className="error">{error}</div>}

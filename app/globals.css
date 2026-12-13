@@ -133,6 +133,19 @@ body {
   }
 }
 
+/* Director Mode: flush the page left and let the storyboard use the full
+   width below, while the concept composer stays a comfortable reading
+   width on the left (matching the other tools' left-hand controls). */
+.director-studio {
+  max-width: 1540px;
+  margin: 0;
+}
+
+.director-studio > .header,
+.director-studio > .composer {
+  max-width: 620px;
+}
+
 .header {
   display: flex;
   flex-direction: column;
