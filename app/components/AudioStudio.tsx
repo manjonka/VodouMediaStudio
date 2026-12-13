@@ -113,7 +113,7 @@ export default function AudioStudio() {
       : "Generate voiceover";
 
   return (
-    <div className="page">
+    <div className="page audio-studio">
       <header className="header">
         <h1 className="title">Audio</h1>
         <p className="subtitle">
@@ -150,6 +150,22 @@ export default function AudioStudio() {
           value={text}
           onChange={(e) => setText(e.target.value)}
         />
+
+        <div className="row">
+          <span className="hint">
+            {isMusic
+              ? "A full track can take up to a minute or two."
+              : `${text.trim().length} characters`}
+          </span>
+          <button
+            className="btn btn-primary"
+            onClick={handleGenerate}
+            disabled={busy || !text.trim()}
+          >
+            {busy && <span className="spinner" />}
+            {busy ? (isMusic ? "Composing…" : "Generating…") : generateLabel}
+          </button>
+        </div>
 
         {mode === "voiceover" && (
           <div className="audio-controls">
@@ -271,32 +287,16 @@ export default function AudioStudio() {
             </p>
           </>
         )}
-
-        <div className="row">
-          <span className="hint">
-            {isMusic
-              ? "A full track can take up to a minute or two."
-              : `${text.trim().length} characters`}
-          </span>
-          <button
-            className="btn btn-primary"
-            onClick={handleGenerate}
-            disabled={busy || !text.trim()}
-          >
-            {busy && <span className="spinner" />}
-            {busy
-              ? isMusic
-                ? "Composing…"
-                : "Generating…"
-              : generateLabel}
-          </button>
-        </div>
       </div>
 
       {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       <audio ref={previewRef} className="voice-preview-audio" />
 
       {error && <div className="error">{error}</div>}
+
+      {!audioUrl && (
+        <p className="empty">No audio yet — your track will appear here.</p>
+      )}
 
       {audioUrl && (
         <div className="audio-result">

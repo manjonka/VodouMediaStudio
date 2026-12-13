@@ -84,6 +84,55 @@ body {
   }
 }
 
+/* Audio tool: same split layout, with an extra row for the mode switcher. */
+.audio-studio {
+  max-width: 1540px;
+  margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+  grid-template-areas:
+    "header   results"
+    "seg      results"
+    "composer results"
+    "error    results";
+  align-items: start;
+  column-gap: 28px;
+}
+
+.audio-studio > .header {
+  grid-area: header;
+}
+
+.audio-studio > .seg {
+  grid-area: seg;
+  justify-self: start;
+}
+
+.audio-studio > .composer {
+  grid-area: composer;
+}
+
+.audio-studio > .error {
+  grid-area: error;
+}
+
+.audio-studio > .audio-result,
+.audio-studio > .empty {
+  grid-area: results;
+  margin-top: 0;
+}
+
+@media (max-width: 860px) {
+  .audio-studio {
+    display: block;
+    max-width: 760px;
+  }
+
+  .audio-studio > .audio-result {
+    margin-top: 24px;
+  }
+}
+
 .header {
   display: flex;
   flex-direction: column;
