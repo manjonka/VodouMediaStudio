@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { editImage, type StudioImage } from "@/lib/gemini";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 function parseDataUrl(dataUrl: unknown): StudioImage | null {
   if (typeof dataUrl !== "string") return null;
