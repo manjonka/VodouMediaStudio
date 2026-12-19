@@ -120,6 +120,9 @@ export default function MediaGallery() {
         ))}
       </div>
 
+      {/* Errors from a tile's Save buttons (the lightbox shows its own). */}
+      {saveError && !openItem && <div className="error">{saveError}</div>}
+
       {shown.length === 0 ? (
         <p className="empty">
           {media.length === 0

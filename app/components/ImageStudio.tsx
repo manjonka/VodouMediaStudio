@@ -202,6 +202,7 @@ export default function ImageStudio() {
 
   const handleSave = useCallback(
     async (item: StudioItem, format: SaveFormat) => {
+      setError(null);
       try {
         await downloadImageAs(
           item.dataUrl,
@@ -481,6 +482,10 @@ export default function ImageStudio() {
                   </button>
                 </div>
               </div>
+
+              {/* The page-level error sits behind the backdrop; repeat it here
+                  so save/edit failures are visible while the lightbox is open. */}
+              {error && <div className="error">{error}</div>}
             </div>
           </div>
         </div>
